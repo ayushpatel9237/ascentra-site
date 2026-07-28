@@ -1,0 +1,706 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Ascentra — Creator Partner</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600;700;800&family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,600;12..96,700&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0;}
+:root{
+  --gold:#9A6B12;--gold-bright:#C9A84C;--gold-dim:rgba(154,107,18,.09);--gold-border:rgba(154,107,18,.26);
+  --midnight:#FFFFFF;
+  --surface:#F5F4EE;
+  --surface2:#EBE9E0;
+  --paper:#F3F2EC;
+  --bone:#23222B;
+  --smoke:#6B6975;
+  --muted:#9A98A4;
+  --teal:#1C9B72;--teal-dim:rgba(28,155,114,.10);--teal-border:rgba(28,155,114,.26);
+  --coral:#D24B30;--coral-dim:rgba(210,75,48,.09);
+  --border:rgba(24,22,32,.10);
+  --line:rgba(24,22,32,.07);
+  --shadow-sm:0 1px 2px rgba(24,22,32,.05),0 1px 1px rgba(24,22,32,.04);
+  --shadow-md:0 4px 14px rgba(24,22,32,.07),0 1px 3px rgba(24,22,32,.05);
+  --shadow-lg:0 18px 50px rgba(24,22,32,.14),0 4px 12px rgba(24,22,32,.07);
+  --font-ui:'Hanken Grotesk',system-ui,sans-serif;
+  --font-display:'Bricolage Grotesque','Hanken Grotesk',sans-serif;
+  --font-mono:'Space Mono',ui-monospace,monospace;
+  --r:9px;--r-md:13px;--r-lg:18px;
+  --transition:0.18s cubic-bezier(.4,0,.2,1);
+}
+html{scroll-behavior:smooth;}
+body{font-family:var(--font-ui);background:var(--paper);color:var(--bone);min-height:100vh;-webkit-font-smoothing:antialiased;}
+button{font-family:var(--font-ui);cursor:pointer;}
+input,select,textarea{font-family:var(--font-ui);}
+a{color:inherit;text-decoration:none;}
+
+.center-screen{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:1.5rem;}
+.auth-card{background:var(--midnight);border:1px solid var(--border);border-radius:var(--r-lg);box-shadow:var(--shadow-lg);padding:2.5rem 2.25rem;max-width:420px;width:100%;}
+.brand{font-family:var(--font-display);font-weight:700;font-size:1.4rem;text-align:center;margin-bottom:.2rem;}
+.brand .accent{color:var(--gold-bright);}
+.brand-sub{text-align:center;font-size:.72rem;letter-spacing:2px;text-transform:uppercase;color:var(--muted);margin-bottom:1.8rem;}
+.form-group{margin-bottom:.9rem;}
+.form-label{font-size:.68rem;font-weight:600;color:var(--smoke);margin-bottom:.35rem;display:block;text-transform:uppercase;letter-spacing:.5px;}
+.form-input{width:100%;padding:.65rem .8rem;border:1.5px solid var(--border);border-radius:var(--r);background:var(--surface);font-size:.85rem;color:var(--bone);outline:none;transition:var(--transition);}
+.form-input:focus{border-color:var(--gold-border);background:var(--midnight);}
+.form-textarea{resize:vertical;min-height:90px;}
+.btn{display:flex;align-items:center;justify-content:center;gap:.5rem;width:100%;padding:.7rem 1rem;border-radius:var(--r);font-size:.84rem;font-weight:700;border:none;transition:var(--transition);}
+.btn-gold{background:var(--gold-bright);color:#fff;}
+.btn-gold:hover{background:var(--gold);}
+.btn-ghost{background:var(--surface);color:var(--bone);border:1.5px solid var(--border);}
+.btn-ghost:hover{background:var(--surface2);}
+.btn-sm{width:auto;padding:.45rem .9rem;font-size:.74rem;}
+.divider{display:flex;align-items:center;gap:.75rem;margin:1.1rem 0;font-size:.68rem;color:var(--muted);text-transform:uppercase;letter-spacing:1px;}
+.divider::before,.divider::after{content:'';flex:1;height:1px;background:var(--line);}
+.auth-toggle{text-align:center;font-size:.78rem;color:var(--smoke);margin-top:1.2rem;}
+.auth-toggle a{color:var(--gold);font-weight:600;cursor:pointer;}
+.err-box{background:var(--coral-dim);color:var(--coral);border:1px solid rgba(210,75,48,.25);border-radius:var(--r);padding:.6rem .8rem;font-size:.76rem;margin-bottom:.9rem;display:none;}
+
+/* Dashboard shell */
+.shell{display:none;min-height:100vh;}
+.shell.active{display:flex;}
+.sidebar{width:230px;flex-shrink:0;background:var(--midnight);border-right:1px solid var(--border);padding:1.5rem 1rem;display:flex;flex-direction:column;}
+.sidebar-logo{font-family:var(--font-display);font-weight:700;font-size:1.05rem;padding:0 .3rem;margin-bottom:2rem;}
+.sidebar-logo .accent{color:var(--gold-bright);}
+.side-link{display:flex;align-items:center;gap:.6rem;padding:.6rem .75rem;border-radius:var(--r);font-size:.82rem;color:var(--smoke);margin-bottom:.2rem;cursor:default;}
+.main{flex:1;padding:2rem 2.5rem;max-width:1000px;}
+.page-head{margin-bottom:1.75rem;}
+.page-head h1{font-family:var(--font-display);font-size:1.5rem;font-weight:700;}
+.page-head p{font-size:.82rem;color:var(--smoke);margin-top:.2rem;}
+
+.stat-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:1rem;margin-bottom:1.75rem;}
+.stat-card{background:var(--midnight);border:1px solid var(--border);border-radius:var(--r-md);padding:1.2rem 1.3rem;}
+.stat-label{font-size:.66rem;text-transform:uppercase;letter-spacing:1px;color:var(--muted);margin-bottom:.4rem;}
+.stat-value{font-family:var(--font-display);font-size:1.5rem;font-weight:700;}
+.stat-value.gold{color:var(--gold-bright);}
+.stat-value.teal{color:var(--teal);}
+
+.card{background:var(--midnight);border:1px solid var(--border);border-radius:var(--r-md);padding:1.4rem 1.5rem;margin-bottom:1.25rem;}
+.card-title{font-family:var(--font-display);font-size:1.02rem;font-weight:700;margin-bottom:1rem;}
+.tier-track{background:var(--surface);border:1px solid var(--border);border-radius:50px;height:20px;overflow:hidden;margin:.6rem 0;position:relative;}
+.tier-fill{background:linear-gradient(90deg,var(--gold),var(--gold-bright));height:100%;display:flex;align-items:center;padding-left:10px;}
+.tier-fill span{font-family:var(--font-mono);font-size:.62rem;color:#fff;white-space:nowrap;}
+
+.link-box{display:flex;gap:.6rem;align-items:center;background:var(--surface);border:1.5px dashed var(--border);border-radius:var(--r);padding:.7rem .9rem;font-family:var(--font-mono);font-size:.78rem;color:var(--bone);}
+.link-box code{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+
+.match-empty{text-align:center;padding:2rem 1rem;color:var(--smoke);font-size:.85rem;}
+
+table{width:100%;border-collapse:collapse;font-size:.8rem;}
+th{text-align:left;font-size:.64rem;text-transform:uppercase;letter-spacing:1px;color:var(--muted);padding:.5rem .3rem;border-bottom:1.5px solid var(--border);}
+td{padding:.65rem .3rem;border-bottom:1px solid var(--line);}
+.pill{display:inline-flex;align-items:center;gap:.3rem;font-size:.68rem;font-weight:600;padding:.2rem .6rem;border-radius:50px;}
+.pill-teal{background:var(--teal-dim);color:var(--teal);}
+.pill-gold{background:var(--gold-dim);color:var(--gold);}
+.pill-muted{background:var(--surface2);color:var(--smoke);}
+.empty-note{color:var(--muted);font-size:.8rem;padding:1.5rem 0;text-align:center;}
+
+.pending-box{text-align:center;padding:3rem 2rem;}
+.pending-icon{font-size:2.4rem;margin-bottom:1rem;}
+.pending-box h2{font-family:var(--font-display);font-size:1.3rem;margin-bottom:.5rem;}
+.pending-box p{color:var(--smoke);font-size:.85rem;max-width:420px;margin:0 auto;line-height:1.6;}
+
+.sign-out-link{margin-top:auto;font-size:.78rem;color:var(--coral);cursor:pointer;padding:.6rem .75rem;}
+.toast{position:fixed;bottom:1.5rem;left:50%;transform:translateX(-50%);background:var(--bone);color:#fff;padding:.7rem 1.2rem;border-radius:50px;font-size:.8rem;z-index:999;display:none;}
+
+@media (max-width:768px){
+  .shell.active{flex-direction:column;}
+  .sidebar{width:100%;flex-direction:row;overflow-x:auto;padding:1rem;}
+  .sidebar-logo{margin-bottom:0;margin-right:1rem;}
+  .side-link{white-space:nowrap;}
+  .sign-out-link{margin-top:0;}
+  .main{padding:1.25rem;}
+}
+</style>
+</head>
+<body>
+
+<!-- ══ AUTH SCREEN ══ -->
+<div class="center-screen" id="screen-auth">
+  <div class="auth-card">
+    <div class="brand">Ascentra <span class="accent">Creator</span></div>
+    <div class="brand-sub">Partner Portal</div>
+
+    <div class="err-box" id="auth-err"></div>
+
+    <button class="btn btn-ghost" onclick="handleGoogle()" style="margin-bottom:.9rem;">
+      <svg width="16" height="16" viewBox="0 0 24 24"><path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/><path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/><path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z"/><path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"/></svg>
+      Continue with Google
+    </button>
+    <div class="divider">or</div>
+
+    <div class="form-group">
+      <label class="form-label">Email</label>
+      <input class="form-input" id="auth-email" type="email" placeholder="you@email.com">
+    </div>
+    <div class="form-group">
+      <label class="form-label">Password</label>
+      <input class="form-input" id="auth-password" type="password" placeholder="••••••••">
+    </div>
+    <div class="form-group" id="auth-name-group" style="display:none;">
+      <label class="form-label">Your Name</label>
+      <input class="form-input" id="auth-name" type="text" placeholder="How sellers should know you">
+    </div>
+
+    <button class="btn btn-gold" id="auth-submit-btn" onclick="handleAuthSubmit()">Sign In</button>
+    <div class="auth-toggle" id="auth-toggle-line">
+      New creator? <a onclick="toggleAuthMode()">Apply to join</a>
+    </div>
+  </div>
+</div>
+
+<!-- ══ APPLICATION SCREEN ══ -->
+<div class="center-screen" id="screen-apply" style="display:none;">
+  <div class="auth-card" style="max-width:480px;">
+    <div class="brand">Become a <span class="accent">Creator Partner</span></div>
+    <div class="brand-sub">Free products. Paid per sale. No office, no fixed hours.</div>
+
+    <div class="err-box" id="apply-err"></div>
+
+    <div class="form-group">
+      <label class="form-label">Display Name</label>
+      <input class="form-input" id="ap-name" type="text" placeholder="How you're known online">
+    </div>
+    <div class="form-group">
+      <label class="form-label">Your Lane</label>
+      <select class="form-input" id="ap-lane">
+        <option value="tech">🧊 Tech — desk setups, gadgets, unboxing</option>
+        <option value="fashion">👗 Fashion — outfits, styling, modeling</option>
+        <option value="home">🏠 Home — room tours, lifestyle, decor</option>
+        <option value="general">✨ General — a bit of everything</option>
+      </select>
+    </div>
+    <div class="form-group">
+      <label class="form-label">Instagram Handle</label>
+      <input class="form-input" id="ap-insta" type="text" placeholder="@yourhandle (optional)">
+    </div>
+    <div class="form-group">
+      <label class="form-label">YouTube Handle</label>
+      <input class="form-input" id="ap-yt" type="text" placeholder="@yourchannel (optional)">
+    </div>
+    <div class="form-group">
+      <label class="form-label">Roughly how many followers/subscribers?</label>
+      <input class="form-input" id="ap-followers" type="number" placeholder="e.g. 2500">
+    </div>
+    <div class="form-group">
+      <label class="form-label">Tell us about your content</label>
+      <textarea class="form-input form-textarea" id="ap-bio" placeholder="What do you usually post? How often?"></textarea>
+    </div>
+
+    <button class="btn btn-gold" onclick="submitApplication()">Submit Application</button>
+    <div class="auth-toggle"><a onclick="signOutToAuth()">← Back to sign in</a></div>
+  </div>
+</div>
+
+<!-- ══ PENDING SCREEN ══ -->
+<div class="center-screen" id="screen-pending" style="display:none;">
+  <div class="auth-card">
+    <div class="pending-box">
+      <div class="pending-icon">⏳</div>
+      <h2>Application received</h2>
+      <p>We're reviewing your profile and content. This usually takes a couple of days — once approved, you'll get your referral link and can be matched with a seller in your lane.</p>
+      <button class="btn btn-ghost" style="margin-top:1.5rem;" onclick="signOutToAuth()">Sign out</button>
+    </div>
+  </div>
+</div>
+
+<!-- ══ REJECTED / SUSPENDED SCREEN ══ -->
+<div class="center-screen" id="screen-blocked" style="display:none;">
+  <div class="auth-card">
+    <div class="pending-box">
+      <div class="pending-icon">✕</div>
+      <h2 id="blocked-title">Application not approved</h2>
+      <p id="blocked-text">If you think this is a mistake, reach out to Ascentra support.</p>
+      <button class="btn btn-ghost" style="margin-top:1.5rem;" onclick="signOutToAuth()">Sign out</button>
+    </div>
+  </div>
+</div>
+
+<!-- ══ DASHBOARD ══ -->
+<div class="shell" id="shell-dashboard">
+  <div class="sidebar">
+    <div class="sidebar-logo">Ascentra <span class="accent">Creator</span></div>
+    <div class="side-link">📊 Dashboard</div>
+    <div class="sign-out-link" onclick="signOutToAuth()">⊘ Sign Out</div>
+  </div>
+  <div class="main">
+    <div class="page-head">
+      <h1 id="dash-greeting">Hey there.</h1>
+      <p>Here's how your partnership is doing.</p>
+    </div>
+
+    <div class="stat-grid">
+      <div class="stat-card">
+        <div class="stat-label">Your Tier</div>
+        <div class="stat-value" id="stat-tier">Starter</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Total Sales</div>
+        <div class="stat-value" id="stat-sales">0</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Total Earned</div>
+        <div class="stat-value gold" id="stat-earnings">₹0</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Available to Withdraw</div>
+        <div class="stat-value teal" id="stat-available">₹0</div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">Tier Progress</div>
+      <div class="tier-track"><div class="tier-fill" id="tier-fill" style="width:0%"><span id="tier-fill-label"></span></div></div>
+      <p style="font-size:.78rem;color:var(--smoke);" id="tier-next-note">Loading...</p>
+    </div>
+
+    <div class="card">
+      <div class="card-title">Your Seller Match</div>
+      <div id="match-content"><div class="empty-note">Loading...</div></div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">Sales Log</div>
+      <table>
+        <thead><tr><th>Product</th><th>Store</th><th>Date</th><th style="text-align:right;">Commission</th></tr></thead>
+        <tbody id="sales-log-body"><tr><td colspan="4" class="empty-note">Loading...</td></tr></tbody>
+      </table>
+    </div>
+
+    <div class="card">
+      <div class="card-title">Payouts</div>
+      <div style="display:flex;align-items:center;gap:1rem;margin-bottom:1rem;flex-wrap:wrap;">
+        <button class="btn btn-gold btn-sm" onclick="requestPayout()">Request Payout</button>
+        <span style="font-size:.76rem;color:var(--smoke);">Payouts are reviewed by Ascentra and paid via UPI/bank transfer.</span>
+      </div>
+      <table>
+        <thead><tr><th>Requested</th><th>Amount</th><th>Status</th><th>Reference</th></tr></thead>
+        <tbody id="payouts-body"><tr><td colspan="4" class="empty-note">No payouts yet</td></tr></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const SB_URL = 'https://wlnpciawpzgcefzmikoy.supabase.co';
+const SB_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6IndsbnBjaWF3cHpnY2Vmem1pa295Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODIzNDUzMDEsImV4cCI6MjA5NzkyMTMwMX0._aMMzJGHIaYz0fpGmygW-qFiBttq519mcvafnSi3zAg';
+
+let _sb = null;
+let AUTH_MODE = 'signin'; // 'signin' | 'signup'
+let MY_CREATOR = null;
+
+function toast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.style.display = 'block';
+  setTimeout(() => t.style.display = 'none', 3000);
+}
+
+function showScreen(id) {
+  ['screen-auth','screen-apply','screen-pending','screen-blocked'].forEach(s => {
+    document.getElementById(s).style.display = (s === id) ? 'flex' : 'none';
+  });
+  document.getElementById('shell-dashboard').classList.toggle('active', id === 'dashboard');
+}
+
+function toggleAuthMode() {
+  AUTH_MODE = AUTH_MODE === 'signin' ? 'signup' : 'signin';
+  document.getElementById('auth-name-group').style.display = AUTH_MODE === 'signup' ? 'block' : 'none';
+  document.getElementById('auth-submit-btn').textContent = AUTH_MODE === 'signup' ? 'Create Account' : 'Sign In';
+  document.getElementById('auth-toggle-line').innerHTML = AUTH_MODE === 'signup'
+    ? 'Already applied? <a onclick="toggleAuthMode()">Sign in</a>'
+    : 'New creator? <a onclick="toggleAuthMode()">Apply to join</a>';
+}
+
+async function handleGoogle() {
+  const { error } = await _sb.auth.signInWithOAuth({
+    provider: 'google',
+    options: { redirectTo: window.location.origin + '/creator.html' }
+  });
+  if (error) showAuthErr(error.message);
+}
+
+async function handleAuthSubmit() {
+  const email = document.getElementById('auth-email').value.trim();
+  const password = document.getElementById('auth-password').value;
+  if (!email || !password) return showAuthErr('Enter your email and password');
+
+  try {
+    if (AUTH_MODE === 'signup') {
+      const name = document.getElementById('auth-name').value.trim() || email.split('@')[0];
+      const { error } = await _sb.auth.signUp({ email, password, options: { data: { full_name: name } } });
+      if (error) throw error;
+      toast('Account created — welcome!');
+    } else {
+      const { error } = await _sb.auth.signInWithPassword({ email, password });
+      if (error) throw error;
+    }
+    await routeAfterAuth();
+  } catch(e) {
+    showAuthErr(e.message || 'Something went wrong');
+  }
+}
+
+function showAuthErr(msg) {
+  const box = document.getElementById('auth-err');
+  box.textContent = msg;
+  box.style.display = 'block';
+}
+
+async function signOutToAuth() {
+  await _sb.auth.signOut();
+  MY_CREATOR = null;
+  showScreen('screen-auth');
+}
+
+// ── ROUTING: decide which screen to show based on auth + creator status ──
+async function routeAfterAuth() {
+  const { data: { user } } = await _sb.auth.getUser();
+  if (!user) { showScreen('screen-auth'); return; }
+
+  const { data: creator } = await _sb.from('creators').select('*').eq('user_id', user.id).maybeSingle();
+
+  if (!creator) {
+    showScreen('screen-apply');
+    return;
+  }
+  MY_CREATOR = creator;
+
+  if (creator.status === 'pending') { showScreen('screen-pending'); return; }
+  if (creator.status === 'rejected' || creator.status === 'suspended') {
+    document.getElementById('blocked-title').textContent = creator.status === 'rejected' ? 'Application not approved' : 'Partnership paused';
+    document.getElementById('blocked-text').textContent = creator.status === 'rejected'
+      ? 'If you think this is a mistake, reach out to Ascentra support.'
+      : 'Your partner account has been paused. Reach out to Ascentra support for details.';
+    showScreen('screen-blocked');
+    return;
+  }
+
+  showScreen('dashboard');
+  loadDashboard();
+}
+
+// ── APPLICATION ──
+async function submitApplication() {
+  const name = document.getElementById('ap-name').value.trim();
+  const lane = document.getElementById('ap-lane').value;
+  const insta = document.getElementById('ap-insta').value.trim();
+  const yt = document.getElementById('ap-yt').value.trim();
+  const followers = document.getElementById('ap-followers').value;
+  const bio = document.getElementById('ap-bio').value.trim();
+
+  if (!name) { showApplyErr('Enter your display name'); return; }
+
+  const { data: { user } } = await _sb.auth.getUser();
+  if (!user) { showApplyErr('Please sign in again'); return; }
+
+  // Generate a referral code from the name — admin can adjust later if it collides.
+  const code = name.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 12) || 'CREATOR' + Math.floor(Math.random()*1000);
+
+  try {
+    const { error } = await _sb.from('creators').insert({
+      user_id: user.id,
+      display_name: name,
+      lane,
+      bio: bio || null,
+      instagram_handle: insta || null,
+      youtube_handle: yt || null,
+      follower_count: followers ? parseInt(followers) : null,
+      referral_code: code,
+      status: 'pending'
+    });
+    if (error) throw error;
+    toast('Application submitted ✓');
+    await routeAfterAuth();
+  } catch(e) {
+    showApplyErr(e.message?.includes('duplicate') ? 'That referral code is taken — try a slightly different name' : (e.message || 'Could not submit'));
+  }
+}
+
+function showApplyErr(msg) {
+  const box = document.getElementById('apply-err');
+  box.textContent = msg;
+  box.style.display = 'block';
+}
+
+// ── DASHBOARD ──
+async function loadDashboard() {
+  const c = MY_CREATOR;
+  document.getElementById('dash-greeting').textContent = `Hey, ${c.display_name.split(' ')[0]}.`;
+
+  const tierLabels = { starter: 'Starter', pro: 'Pro Partner', elite: 'Elite' };
+  document.getElementById('stat-tier').textContent = tierLabels[c.tier] || 'Starter';
+  document.getElementById('stat-sales').textContent = c.total_sales || 0;
+  document.getElementById('stat-earnings').textContent = '₹' + Number(c.total_earnings || 0).toLocaleString('en-IN');
+
+  // Tier progress
+  const sales = c.total_sales || 0;
+  let pct, note;
+  if (c.tier === 'starter') {
+    pct = Math.min(100, (sales / 21) * 100);
+    note = `${Math.max(0, 21 - sales)} more sales to unlock Pro Partner`;
+  } else if (c.tier === 'pro') {
+    pct = Math.min(100, ((sales - 21) / (100 - 21)) * 100);
+    note = `${Math.max(0, 100 - sales)} more sales to unlock Elite`;
+  } else {
+    pct = 100;
+    note = "You're at Elite — Ascentra's top tier. Thank you for being a founding partner.";
+  }
+  document.getElementById('tier-fill').style.width = pct + '%';
+  document.getElementById('tier-fill-label').textContent = Math.round(pct) + '%';
+  document.getElementById('tier-next-note').textContent = note;
+
+  // Available-to-withdraw = total earned minus already paid/requested payouts
+  const { data: payouts } = await _sb.from('creator_payouts').select('*').eq('creator_id', c.id).order('created_at', { ascending: false });
+  const alreadyClaimed = (payouts || []).filter(p => p.status !== 'rejected').reduce((s,p) => s + Number(p.amount), 0);
+  const available = Math.max(0, Number(c.total_earnings || 0) - alreadyClaimed);
+  document.getElementById('stat-available').textContent = '₹' + available.toLocaleString('en-IN');
+
+  renderPayouts(payouts || []);
+
+  // Current seller match
+  const { data: match } = await _sb
+    .from('creator_seller_matches')
+    .select('*, stores(name, experience_type, category)')
+    .eq('creator_id', c.id)
+    .eq('status', 'active')
+    .maybeSingle();
+  renderMatch(match);
+
+  // Sales log
+  const { data: sales_log } = await _sb
+    .from('creator_sales')
+    .select('*, order_items(product_name), stores(name)')
+    .eq('creator_id', c.id)
+    .order('created_at', { ascending: false })
+    .limit(30);
+  renderSalesLog(sales_log || []);
+}
+
+function renderMatch(match) {
+  const box = document.getElementById('match-content');
+  if (!match) {
+    box.innerHTML = `<div class="match-empty">You're not matched with a seller yet. Ascentra will match you with one in your lane soon — check back here.</div>`;
+    return;
+  }
+  const link = window.location.origin.replace('/creator.html','') + '/?ref=' + MY_CREATOR.referral_code;
+  const expLabel = match.stores?.experience_type === 'try' ? '👗 Fashion' : match.stores?.experience_type === 'room' ? '🏠 Home' : '🧊 Tech';
+  box.innerHTML = `
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:1rem;flex-wrap:wrap;gap:.5rem;">
+      <div>
+        <div style="font-weight:700;font-size:.95rem;">${match.stores?.name || 'Seller'}</div>
+        <div style="font-size:.72rem;color:var(--smoke);">${expLabel} · matched since ${new Date(match.started_at).toLocaleDateString('en-IN',{day:'numeric',month:'short',year:'numeric'})}</div>
+      </div>
+      <span class="pill pill-teal">Active</span>
+    </div>
+    <div class="form-label">Your Link — share this everywhere</div>
+    <div class="link-box">
+      <code id="my-ref-link">${link}</code>
+      <button class="btn btn-ghost btn-sm" onclick="copyRefLink()">Copy</button>
+    </div>
+    <p style="font-size:.72rem;color:var(--muted);margin-top:.6rem;">Anyone who buys from ${match.stores?.name || 'this seller'} through your link earns you ${match.commission_type === 'flat' ? '₹' + match.commission_value : match.commission_value + '%'} per sale.</p>
+  `;
+}
+
+function copyRefLink() {
+  const link = document.getElementById('my-ref-link').textContent;
+  navigator.clipboard.writeText(link).then(() => toast('Link copied ✓'));
+}
+
+function renderSalesLog(rows) {
+  const body = document.getElementById('sales-log-body');
+  if (!rows.length) { body.innerHTML = '<tr><td colspan="4" class="empty-note">No sales yet — once your link starts converting, they will show up here.</td></tr>'; return; }
+  body.innerHTML = rows.map(r => `
+    <tr>
+      <td>${r.order_items?.product_name || '—'}</td>
+      <td>${r.stores?.name || '—'}</td>
+      <td>${new Date(r.created_at).toLocaleDateString('en-IN',{day:'numeric',month:'short'})}</td>
+      <td style="text-align:right;color:var(--teal);font-weight:700;">+₹${Number(r.commission_amount).toLocaleString('en-IN')}</td>
+    </tr>`).join('');
+}
+
+function renderPayouts(rows) {
+  const body = document.getElementById('payouts-body');
+  if (!rows.length) { body.innerHTML = '<tr><td colspan="4" class="empty-note">No payouts yet</td></tr>'; return; }
+  const statusPill = s => s === 'paid' ? '<span class="pill pill-teal">✓ Paid</span>'
+    : s === 'rejected' ? '<span class="pill" style="background:var(--coral-dim);color:var(--coral);">Rejected</span>'
+    : '<span class="pill pill-gold">Pending</span>';
+  body.innerHTML = rows.map(p => `
+    <tr>
+      <td>${new Date(p.created_at).toLocaleDateString('en-IN',{day:'numeric',month:'short',year:'numeric'})}</td>
+      <td>₹${Number(p.amount).toLocaleString('en-IN')}</td>
+      <td>${statusPill(p.status)}</td>
+      <td style="color:var(--muted);">${p.utr_reference || '—'}</td>
+    </tr>`).join('');
+}
+
+async function requestPayout() {
+  const available = document.getElementById('stat-available').textContent.replace(/[₹,]/g,'');
+  const amt = Number(available);
+  if (amt <= 0) { toast('Nothing available to withdraw yet'); return; }
+  if (!confirm(`Request a payout of ₹${amt.toLocaleString('en-IN')}?`)) return;
+  try {
+    const { error } = await _sb.from('creator_payouts').insert({
+      creator_id: MY_CREATOR.id,
+      amount: amt,
+      status: 'requested'
+    });
+    if (error) throw error;
+    toast('Payout requested ✓');
+    loadDashboard();
+  } catch(e) {
+    toast('Could not request payout — try again');
+  }
+}
+
+// ── INIT ──
+(function initWhenReady() {
+  if (typeof window.supabase === 'undefined') { setTimeout(initWhenReady, 100); return; }
+  _sb = window.__ascentraSb || (window.__ascentraSb = window.supabase.createClient(SB_URL, SB_KEY));
+
+  _sb.auth.onAuthStateChange((event, session) => {
+    if (event === 'SIGNED_IN') routeAfterAuth();
+    if (event === 'SIGNED_OUT') showScreen('screen-auth');
+  });
+
+  routeAfterAuth();
+})();
+</script>
+<!-- ═══════════ ASCENTRA LUX LAYER · THE STAGE (creator) ═══════════
+     Purely additive. No logic touched. Delete this block to fully revert. -->
+<style id="lux-stage-css">
+/* Entry: spotlight finds your name */
+#lux-entry{position:fixed;inset:0;z-index:99999;background:#101014;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:.9rem;cursor:pointer;transition:opacity .8s ease,visibility .8s;}
+#lux-entry.gone{opacity:0;visibility:hidden;pointer-events:none;}
+#lux-entry .lux-spot{position:absolute;inset:0;background:radial-gradient(circle 240px at 20% 80%, rgba(232,197,106,.16), transparent 70%);animation:luxFind 2s cubic-bezier(.3,.8,.3,1) forwards;pointer-events:none;}
+@keyframes luxFind{0%{background-position:0 0;background:radial-gradient(circle 240px at 15% 85%,rgba(232,197,106,.16),transparent 70%)}55%{background:radial-gradient(circle 260px at 75% 30%,rgba(232,197,106,.18),transparent 70%)}100%{background:radial-gradient(circle 320px at 50% 50%,rgba(232,197,106,.22),transparent 70%)}}
+#lux-entry .lux-mark{font-family:var(--font-display,serif);font-size:clamp(1.7rem,5.5vw,3rem);letter-spacing:.4em;text-indent:.4em;color:#F4F2EC;opacity:0;animation:luxUp 1s ease .8s forwards;}
+#lux-entry .lux-sub{font-family:var(--font-mono,monospace);font-size:.6rem;letter-spacing:.5em;text-indent:.5em;color:#C9A84C;opacity:0;animation:luxUp .8s ease 1.2s forwards;text-transform:uppercase;}
+@keyframes luxUp{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+
+/* The spotlight that follows you across the page */
+#lux-follow{position:fixed;inset:0;z-index:-1;pointer-events:none;background:radial-gradient(circle 420px at var(--lx,50%) var(--ly,30%), rgba(201,168,76,.075), transparent 72%);transition:background .12s linear;}
+
+/* Stat cards: marquee-bulb frame */
+.stat-card{position:relative;transform-style:preserve-3d;will-change:transform;}
+.stat-card::before{content:'';position:absolute;inset:-1px;border-radius:inherit;padding:1px;background:linear-gradient(135deg,rgba(154,107,18,.5),rgba(232,197,106,.15) 40%,rgba(154,107,18,.5));-webkit-mask:linear-gradient(#fff 0 0) content-box,linear-gradient(#fff 0 0);-webkit-mask-composite:xor;mask-composite:exclude;pointer-events:none;opacity:.65;}
+.stat-value{font-variant-numeric:tabular-nums;}
+
+/* Referral link box gets the star treatment */
+.lux-reveal{opacity:0;transform:translateY(14px);transition:opacity .7s ease,transform .7s cubic-bezier(.22,.9,.3,1);}
+.lux-reveal.lux-in{opacity:1;transform:none;}
+
+@media (prefers-reduced-motion:reduce){
+  #lux-entry,#lux-follow{display:none!important;}
+  .lux-reveal{opacity:1!important;transform:none!important;transition:none!important;}
+}
+@media (pointer:coarse){ #lux-follow{background:radial-gradient(circle 420px at 50% 22%,rgba(201,168,76,.06),transparent 72%);} }
+</style>
+<script id="lux-stage-js">
+(function(){
+  'use strict';
+  var reduced=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  /* ── Entry ── */
+  try{
+    if(!reduced && !sessionStorage.getItem('lux_seen_creator')){
+      var e=document.createElement('div');e.id='lux-entry';
+      e.innerHTML='<div class="lux-spot"></div><div class="lux-mark">ASCENTRA</div><div class="lux-sub">The Stage Is Yours</div>';
+      document.body.appendChild(e);
+      var kill=function(){e.classList.add('gone');setTimeout(function(){e.remove();},900);};
+      e.addEventListener('click',kill);
+      setTimeout(kill,2600);
+      sessionStorage.setItem('lux_seen_creator','1');
+    }
+  }catch(err){}
+
+  /* ── Following spotlight ── */
+  if(!reduced){
+    var f=document.createElement('div');f.id='lux-follow';document.body.appendChild(f);
+    if(window.matchMedia('(pointer:fine)').matches){
+      var raf=null;
+      document.addEventListener('pointermove',function(ev){
+        if(raf)return;
+        raf=requestAnimationFrame(function(){
+          f.style.setProperty('--lx',ev.clientX+'px');
+          f.style.setProperty('--ly',ev.clientY+'px');
+          raf=null;
+        });
+      },{passive:true});
+    }
+  }
+
+  /* ── 3D tilt on stat cards ── */
+  if(!reduced && window.matchMedia('(pointer:fine)').matches){
+    var traf=null;
+    document.addEventListener('pointermove',function(ev){
+      var card=ev.target.closest&&ev.target.closest('.stat-card');
+      if(!card)return;
+      if(traf)cancelAnimationFrame(traf);
+      traf=requestAnimationFrame(function(){
+        var r=card.getBoundingClientRect();
+        var px=(ev.clientX-r.left)/r.width-.5, py=(ev.clientY-r.top)/r.height-.5;
+        card.style.transform='perspective(700px) rotateX('+(-py*6).toFixed(2)+'deg) rotateY('+(px*8).toFixed(2)+'deg) translateY(-2px)';
+      });
+    },{passive:true});
+    document.addEventListener('pointerout',function(ev){
+      var card=ev.target.closest&&ev.target.closest('.stat-card');
+      if(card && (!ev.relatedTarget || !card.contains(ev.relatedTarget))) card.style.transform='';
+    },{passive:true});
+  }
+
+  /* ── Marquee count-up on earnings/stats ── */
+  function animateNum(el, finalText){
+    var m=finalText.match(/-?[\d,]+(\.\d+)?/); if(!m)return;
+    var target=parseFloat(m[0].replace(/,/g,'')); if(isNaN(target)||target===0)return;
+    var prefix=finalText.slice(0,m.index), suffix=finalText.slice(m.index+m[0].length);
+    var hasDec=/\./.test(m[0]), t0=null, DUR=950;
+    function fmt(n){var s=hasDec?n.toFixed(2):Math.round(n).toString();return s.replace(/\B(?=(\d{3})+(?!\d))/g,',');}
+    function step(ts){
+      if(!t0)t0=ts;
+      var k=Math.min(1,(ts-t0)/DUR); k=1-Math.pow(1-k,3);
+      el.__luxLock=true; el.textContent=prefix+fmt(target*k)+suffix; el.__luxLock=false;
+      if(k<1)requestAnimationFrame(step);
+      else{el.__luxLock=true;el.textContent=finalText;el.__luxLock=false;}
+    }
+    requestAnimationFrame(step);
+  }
+  if(!reduced && 'MutationObserver' in window){
+    var mo=new MutationObserver(function(muts){
+      muts.forEach(function(mu){
+        var el=mu.target.nodeType===3?mu.target.parentElement:mu.target;
+        if(!el||el.__luxLock)return;
+        var sv=el.closest&&el.closest('.stat-value');
+        if(!sv||sv.__luxLock||sv.__luxDone===sv.textContent)return;
+        var txt=sv.textContent;
+        if(!/\d/.test(txt))return;
+        sv.__luxDone=txt;
+        animateNum(sv,txt);
+      });
+    });
+    document.querySelectorAll('.stat-value').forEach(function(sv){
+      mo.observe(sv,{childList:true,characterData:true,subtree:true});
+    });
+  }
+
+  /* ── Reveal ── */
+  if(!reduced && 'IntersectionObserver' in window){
+    var io=new IntersectionObserver(function(entries){
+      entries.forEach(function(en){ if(en.isIntersecting){en.target.classList.add('lux-in');io.unobserve(en.target);} });
+    },{threshold:.08});
+    document.querySelectorAll('.card,.stat-card,.auth-card').forEach(function(c){
+      c.classList.add('lux-reveal'); io.observe(c);
+    });
+    setTimeout(function(){document.querySelectorAll('.lux-reveal').forEach(function(c){c.classList.add('lux-in');});},2500);
+  }
+})();
+</script>
+<!-- ═══════════ END LUX LAYER ═══════════ -->
+
+</body>
+</html>

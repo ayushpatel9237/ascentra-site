@@ -1,0 +1,300 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Ascentra — Bulk Product Import</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
+<style>
+  :root{--gold:#C9A84C;--obsidian:#0A0A0F;--paper:#F4F2EC;--border:rgba(0,0,0,.1);--coral:#D24B30;--good:#2E7D52;}
+  *{box-sizing:border-box;}
+  body{font-family:Inter,system-ui,sans-serif;background:var(--paper);margin:0;padding:2rem;color:var(--obsidian);}
+  .wrap{max-width:920px;margin:0 auto;}
+  h1{font-size:1.6rem;margin-bottom:.25rem;}
+  .sub{color:#6E6C78;font-size:.9rem;margin-bottom:1.5rem;}
+  .card{background:#fff;border:1px solid var(--border);border-radius:14px;padding:1.5rem;margin-bottom:1.25rem;}
+  .drop{border:2px dashed rgba(201,168,76,.4);border-radius:12px;padding:2.5rem;text-align:center;cursor:pointer;}
+  .drop:hover{border-color:var(--gold);}
+  .drop input{display:none;}
+  .btn{background:var(--gold);color:var(--obsidian);border:none;border-radius:8px;padding:.75rem 1.4rem;font-size:.9rem;font-weight:700;cursor:pointer;}
+  .btn:disabled{opacity:.5;cursor:not-allowed;}
+  .btn-ghost{background:transparent;border:1px solid var(--border);color:var(--obsidian);border-radius:8px;padding:.6rem 1rem;font-size:.82rem;cursor:pointer;}
+  table{width:100%;border-collapse:collapse;font-size:.85rem;}
+  th{text-align:left;color:#6E6C78;font-weight:600;font-size:.72rem;text-transform:uppercase;letter-spacing:.03em;padding:.5rem;border-bottom:1px solid var(--border);}
+  td{padding:.5rem;border-bottom:1px solid var(--border);vertical-align:middle;}
+  td input,td select{width:100%;padding:.4rem .5rem;border:1px solid var(--border);border-radius:6px;font-size:.82rem;font-family:inherit;}
+  .thumb{width:46px;height:46px;border-radius:6px;object-fit:cover;background:#eee;}
+  .imgcount{font-size:.7rem;color:#6E6C78;}
+  .status{font-size:.78rem;padding:.2rem .5rem;border-radius:5px;display:inline-block;}
+  .status.pending{background:rgba(0,0,0,.05);color:#6E6C78;}
+  .status.ok{background:rgba(46,125,82,.12);color:var(--good);}
+  .status.err{background:rgba(210,75,48,.12);color:var(--coral);}
+  #signedOutMsg, #notSellerMsg{display:none;background:#fff;border:1px solid rgba(210,75,48,.3);color:var(--coral);padding:1rem 1.25rem;border-radius:10px;margin-bottom:1.25rem;font-size:.88rem;}
+  #log{font-family:'DM Mono',monospace;font-size:.75rem;background:#0A0A0F;color:#9fd9a8;padding:1rem;border-radius:8px;max-height:220px;overflow:auto;white-space:pre-wrap;margin-top:1rem;display:none;}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Bulk Product Import</h1>
+  <div class="sub">Select every image at once — products are grouped automatically by filename, with the <code>_hero</code> image set as the main photo.</div>
+
+  <div id="signedOutMsg">You're not signed in. Open <a href="seller.html">seller.html</a> in this same tab first, sign in, then come back to this page.</div>
+  <div id="notSellerMsg">This account doesn't have an approved store yet, so products can't be created. Apply / get approved as a seller first.</div>
+
+  <div class="card" id="uploaderCard" style="display:none;">
+    <label class="drop" id="dropZone">
+      <input type="file" id="fileInput" multiple accept="image/*">
+      <div id="dropLabel">📦 Click to select all product images (select all files in the unzipped folder at once)</div>
+    </label>
+  </div>
+
+  <div class="card" id="reviewCard" style="display:none;">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:1rem;">
+      <strong id="groupCount"></strong>
+      <div style="display:flex;gap:.5rem;align-items:center;">
+        <span style="font-size:.78rem;color:#6E6C78;">Apply to all:</span>
+        <input id="bulkPrice" type="number" placeholder="Price ₹" style="width:90px;padding:.35rem .5rem;border:1px solid var(--border);border-radius:6px;font-size:.82rem;">
+        <input id="bulkMrp" type="number" placeholder="MRP ₹" style="width:90px;padding:.35rem .5rem;border:1px solid var(--border);border-radius:6px;font-size:.82rem;">
+        <input id="bulkDesc" type="text" placeholder="Description (optional)" style="width:160px;padding:.35rem .5rem;border:1px solid var(--border);border-radius:6px;font-size:.82rem;">
+        <select id="bulkCategory" style="padding:.35rem .5rem;border:1px solid var(--border);border-radius:6px;font-size:.82rem;">
+          <option value="">Category…</option>
+          <option value="tech">Tech & Accessories</option>
+          <option value="fashion">Fashion & Clothing</option>
+          <option value="home">Home & Lifestyle</option>
+          <option value="beauty">Beauty & Skincare</option>
+          <option value="sports">Sports & Fitness</option>
+          <option value="other">Other</option>
+        </select>
+        <button class="btn-ghost" onclick="applyBulk()">Apply</button>
+      </div>
+    </div>
+    <table>
+      <thead><tr><th>Hero</th><th>Product Name</th><th>Description</th><th>Price ₹</th><th>MRP ₹</th><th>Stock</th><th>Category</th><th>Images</th><th>Status</th></tr></thead>
+      <tbody id="rows"></tbody>
+    </table>
+    <div style="margin-top:1.25rem;display:flex;gap:.75rem;align-items:center;">
+      <button class="btn" id="createBtn" onclick="createAll()">Create All Products & Upload Images</button>
+      <span id="progressText" style="font-size:.82rem;color:#6E6C78;"></span>
+    </div>
+    <div id="log"></div>
+  </div>
+</div>
+
+<script>
+const SB_URL = 'https://wlnpciawpzgcefzmikoy.supabase.co';
+const SB_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6IndsbnBjaWF3cHpnY2Vmem1pa295Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODIzNDUzMDEsImV4cCI6MjA5NzkyMTMwMX0._aMMzJGHIaYz0fpGmygW-qFiBttq519mcvafnSi3zAg';
+let sb, currentUser, currentStore;
+let groups = []; // {key, name, files:[{file,isHero}], price, mrp, stock, category, status}
+
+function log(msg) {
+  const el = document.getElementById('log');
+  el.style.display = 'block';
+  el.textContent += msg + '\n';
+  el.scrollTop = el.scrollHeight;
+}
+
+(async function init() {
+  while (typeof window.supabase === 'undefined') await new Promise(r => setTimeout(r, 100));
+  sb = window.supabase.createClient(SB_URL, SB_KEY);
+
+  const { data: { user } } = await sb.auth.getUser();
+  if (!user) { document.getElementById('signedOutMsg').style.display = 'block'; return; }
+  currentUser = user;
+
+  const { data: store } = await sb.from('stores').select('*').eq('seller_id', user.id).single();
+  if (!store) { document.getElementById('notSellerMsg').style.display = 'block'; return; }
+  currentStore = store;
+
+  document.getElementById('uploaderCard').style.display = 'block';
+})();
+
+// Written from looking at each product's actual photos — used to
+// pre-fill the description box per product so nothing has to be typed.
+const PRODUCT_DESCRIPTIONS = {
+  '210t_polyester_taffeta_fabric_waterproof_coating': 'Inflatable air lounger that fills with a few swings through the air — no pump needed. Lightweight ripstop fabric with waterproof coating, packs down small for the beach, park, or camping, and holds your weight comfortably for lounging.',
+  '240w_folding_stand_data_cable': 'Fast-charging USB-C cable with a built-in folding stand at the connector end. Braided cord rated up to 240W, props your phone up at a comfortable angle for hands-free video calls or watching shows while it charges.',
+  'disposable_travel_compression_socks': 'Single-use compression socks in a compact travel tin. Designed to ease leg fatigue and swelling on long flights or train journeys — toss one in your bag and you\'re covered without packing a full pair.',
+  'flexible_deformable_device_stand': 'Foldable silicone phone stand with a textured, bendable hinge and a metal support rail. Folds completely flat for your pocket or wallet, then pops open to hold your phone upright at almost any angle.',
+  'folding_fabric_storage_stool': 'Collapsible storage ottoman with a padded linen-look lid that doubles as a seat. Folds flat in seconds for storage, opens up into a sturdy stool with hidden space inside for blankets, toys, or odds and ends.',
+  'folding_nail_clippers_keychain': 'Pocket-sized nail clipper shaped like a mini suitcase, with a cute cat face design. Folds shut for safe keychain carry and clips onto your bag or keys so you always have one on hand.',
+  'large_capacity_travel_tote_bag': 'Oversized soft tote with reinforced straps and a roomy, expandable body that can hold a full day\'s essentials or double as an overnight bag. Lightweight water-resistant fabric, folds down small when not in use.',
+  'magnetic_multi_device_holder': 'Foldable aluminum stand that collapses into a slim travel size and opens into a stable tripod base, with a magnetic phone mount on top — great as a laptop riser, tablet stand, or phone holder in one.',
+  'no_drill_adhesive_trolley_wheels': 'Heavy-duty caster wheel with a strong adhesive mounting pad — no screws or drilling required. Sticks securely under furniture, cabinets, or storage boxes to make them easy to roll and reposition.',
+  'no_drill_telescopic_towel_rack': 'Adjustable corner towel bar that extends to fit tight spaces and rotates 180° for flexible positioning. Mounts with strong suction cups, no drilling needed, and holds towels securely on tiled bathroom walls.',
+  'portable_cable_storage_box': 'Soft silicone cable organizer shaped like a smiling macaron, with a slot to wind and store charging cables neatly. Comes in playful colors and stacks together for a tidy desk or drawer.',
+  'retractable_suction_towel_bar': 'Clear acrylic towel bar with heavy-duty suction cup mounts on both ends. Installs in seconds with no drilling, holds towels firmly, and adds a sleek glass-look accent to any bathroom.',
+  'starry_sky_projector_6_slide_set': 'USB-powered mini projector with a flexible gooseneck and interchangeable image slides — projects the moon, planets, and starry scenes onto your ceiling or wall for instant ambient lighting.',
+  'travel_duffel_bag_with_trolley_rod': 'Spacious duffel bag built on a wheeled trolley base with a retractable pull handle, so you can roll it instead of carrying it. Reinforced straps, a full-length zip opening, and sturdy wheels make it ideal for trips and gym bags alike.',
+  'usb_star_projection_night_light': 'Compact USB night light that projects a soft galaxy of stars across your ceiling and walls. Touch-button control, flexible cable for easy positioning, and a warm ambient glow that\'s perfect for bedrooms.',
+  'wireless_remote_light_switch': 'Wireless remote light switch kit — stick the receiver over your existing switch and control it from the included remote panel. No wiring needed, lets you turn lights on or off from across the room.',
+
+  '01_starry_sky_moon_lamp': 'USB-powered mini projector that beams a starry night sky, moon, or galaxy pattern across your ceiling and walls. The flexible gooseneck aims it anywhere, and interchangeable slide sets swap the scene in seconds — an easy ambient-light upgrade for any bedroom or desk.',
+  '11_magnetic_pocket_phone_stand': 'Compact magnetic phone stand that folds flat enough to slip into a pocket or wallet, then pops open with a strong N52 magnet to hold your phone steady. Great for hands-free video calls, watching shows, or propping up your phone for photos and live streams.',
+  '12_typec_docking_station_stand': 'Foldable 6-port USB-C docking stand that doubles as a laptop riser — lifts your screen to a better angle while adding extra USB, HDMI, and card-reader ports in one slim aluminum body. Folds flat for travel, unfolds into a sturdy desktop hub in seconds.',
+  '13_wooden_coaster_set': 'Wood coaster set shaped like pine-tree slices that stack flat into a single decorative tree, then fan out to protect your table from hot pots and mugs. A coaster set that doubles as a small tabletop sculpture when it\'s not in use.',
+  '14_gift_pack_cable_storage_box': 'All-in-one charging kit that bundles a 5-in-1 data cable with a built-in phone bracket into one tidy carrying tube. Keeps your cable, adapter tips, and stand together and untangled — handy for a desk drawer, travel bag, or as a quick gift.',
+  '17_glue_handbag_phone_case': 'Textured epoxy-finish phone case styled like a mini handbag, with a matching wrist strap and a marbled or sequined finish. Full screen and camera protection wrapped in an accessory that doubles as a going-out clutch for your phone.',
+  '18_diamond_gemstone_phone_case': '3D sparkling gemstone phone case with an embedded crystal design and a coordinating bracelet strap. Adds sparkle and shoulder-bag-style carry to your phone while keeping the screen and camera protected.',
+  '19_bluetooth_finger_robot': 'Small Bluetooth "finger robot" that mounts over any physical switch or button and presses it on command, so you can control dumb switches smart without rewiring anything. Works over Bluetooth, Zigbee, or the Tuya app for scheduling and remote control.',
+  '20_magnetic_neck_fan': 'Hands-free mini neck fan with a magnetic clasp that holds itself around your neck, plus a lanyard for wearing it loose. Rechargeable, quiet, and fast-charging for all-day cooling on the go.',
+  '21_ai_face_tracking_selfie_stick': 'Four-legged selfie stick with AI face-tracking that follows you automatically as you move, extending to 1.63m with full 360° rotation. No second person needed behind the camera — it keeps you framed and centered on its own.',
+  '22_butterfly_phone_stand': 'Butterfly-shaped aluminum desktop stand that holds your phone or tablet at a 360°-adjustable angle and folds flat when not in use. A decorative, sturdy stand for video calls, recipes, or hands-free viewing.',
+  '23_nail_art_steel_plates': 'Stamping plates for nail art, etched with floral, geometric, butterfly, and lace patterns ready to transfer with polish and a stamper. Each plate covers a different design theme, so you can mix and match for salon-style manicures at home.',
+  '24_silicone_folding_water_bottle': '600ml silicone water bottle that folds down flat when empty and pops back into shape when filled — leakproof and easy to clip onto a bag. A collapsible travel cup for hikes, gym bags, or everyday carry.',
+  '25_keychain_shopping_tote': 'Foldable eco tote bag that scrunches down into its own small pouch with a keychain clip, then unfolds into a roomy shopping bag whenever you need it. Always have a bag on hand without carrying a bulky one.',
+  '26_foldable_bluetooth_keyboard': 'Tri-fold Bluetooth keyboard with a built-in touchpad that collapses to pocket size and unfolds into a full-width, rechargeable keyboard. Pairs with phones, tablets, and laptops across iOS, Android, and Windows for a portable typing setup.',
+  '27_photography_fill_light_stand': 'Magnetic selfie fill light on a folding airbag-style stand, with 5 brightness levels and a strong magnetic mount that clips to your phone. Gives portrait and video shoots even, adjustable lighting without extra gear.',
+  '28_ai_face_tracking_phone_bracket': '360° AI face-tracking phone gimbal that follows your movement automatically, with dual fill lights and a follow-me mode built in. Folds compact with a wrist strap — ideal for solo video, live-streaming, or hands-free vlogging.'
+};
+
+// Strip trailing _01 / _hero / _02_ style suffixes to find the shared product key
+function productKey(filename) {
+  const base = filename.replace(/\.[^.]+$/, '');
+  return base.replace(/_(hero|[0-9]+)_?$/i, '');
+}
+function isHeroFile(filename) {
+  return /_hero\.[^.]+$/i.test(filename);
+}
+function humanize(key) {
+  return key.split('_').map(w => /^\d/.test(w) ? w.toUpperCase() : (w.charAt(0).toUpperCase() + w.slice(1))).join(' ');
+}
+function slugify(key) {
+  return key.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '');
+}
+
+document.getElementById('dropZone').addEventListener('click', () => document.getElementById('fileInput').click());
+document.getElementById('fileInput').addEventListener('change', (e) => {
+  const files = Array.from(e.target.files);
+  if (!files.length) return;
+  document.getElementById('dropLabel').textContent = files.length + ' files selected';
+
+  const byKey = {};
+  for (const file of files) {
+    const key = productKey(file.name);
+    if (!byKey[key]) byKey[key] = [];
+    byKey[key].push(file);
+  }
+
+  groups = Object.entries(byKey).map(([key, fls]) => {
+    fls.sort((a, b) => (isHeroFile(b.name) - isHeroFile(a.name)) || a.name.localeCompare(b.name));
+    return {
+      key,
+      name: humanize(key),
+      files: fls,
+      price: '', mrp: '', stock: 25, category: '',
+      description: PRODUCT_DESCRIPTIONS[key] || '',
+      status: 'pending'
+    };
+  });
+
+  renderRows();
+  document.getElementById('reviewCard').style.display = 'block';
+  document.getElementById('groupCount').textContent = groups.length + ' products detected';
+});
+
+function renderRows() {
+  const tbody = document.getElementById('rows');
+  tbody.innerHTML = groups.map((g, i) => `
+    <tr>
+      <td><img class="thumb" src="${URL.createObjectURL(g.files[0])}"></td>
+      <td><input value="${g.name}" oninput="groups[${i}].name=this.value"></td>
+      <td style="min-width:220px;"><input value="${g.description}" oninput="groups[${i}].description=this.value" placeholder="Short description"></td>
+      <td><input type="number" value="${g.price}" oninput="groups[${i}].price=this.value" placeholder="999"></td>
+      <td><input type="number" value="${g.mrp}" oninput="groups[${i}].mrp=this.value" placeholder="1499"></td>
+      <td><input type="number" value="${g.stock}" oninput="groups[${i}].stock=this.value"></td>
+      <td>
+        <select oninput="groups[${i}].category=this.value">
+          <option value="">Category…</option>
+          <option value="tech">Tech & Accessories</option>
+          <option value="fashion">Fashion & Clothing</option>
+          <option value="home">Home & Lifestyle</option>
+          <option value="beauty">Beauty & Skincare</option>
+          <option value="sports">Sports & Fitness</option>
+          <option value="other">Other</option>
+        </select>
+      </td>
+      <td class="imgcount">${g.files.length} imgs<br><span style="color:#999;">${g.files[0].name}</span></td>
+      <td><span class="status pending" id="status-${i}">pending</span></td>
+    </tr>
+  `).join('');
+  // restore selected category in dropdowns
+  groups.forEach((g, i) => {
+    const sel = tbody.children[i].querySelector('select');
+    if (sel && g.category) sel.value = g.category;
+  });
+}
+
+function applyBulk() {
+  const price = document.getElementById('bulkPrice').value;
+  const mrp = document.getElementById('bulkMrp').value;
+  const category = document.getElementById('bulkCategory').value;
+  const description = document.getElementById('bulkDesc').value;
+  groups.forEach(g => {
+    if (price) g.price = price;
+    if (mrp) g.mrp = mrp;
+    if (category) g.category = category;
+    if (description) g.description = description;
+  });
+  renderRows();
+}
+
+async function createAll() {
+  const btn = document.getElementById('createBtn');
+  btn.disabled = true;
+  let done = 0, failed = 0;
+  for (let i = 0; i < groups.length; i++) {
+    const g = groups[i];
+    const statusEl = document.getElementById('status-' + i);
+    document.getElementById('progressText').textContent = `Working on ${i+1}/${groups.length}: ${g.name}`;
+    try {
+      if (!g.name) throw new Error('Missing name');
+      const price = parseFloat(g.price) || 999;
+      const mrp = Math.max(parseFloat(g.mrp) || Math.round(price * 1.4), price);
+      const stock = parseInt(g.stock) || 25;
+      const category = g.category || 'other';
+      const desc = (g.description && g.description.trim()) ? g.description.trim() : g.name;
+
+      // 1. Create the product row first (draft) to get an id
+      const { data: product, error: insErr } = await sb.from('products').insert({
+        seller_id: currentUser.id,
+        store_id: currentStore.id,
+        name: g.name,
+        short_desc: desc,
+        description: desc,
+        price, mrp, stock, category,
+        experience_type: currentStore.experience_type,
+        status: 'draft'
+      }).select().single();
+      if (insErr) throw insErr;
+
+      // 2. Upload every image for this product, hero already sorted first
+      const urls = [];
+      for (const file of g.files) {
+        const path = `${currentUser.id}/${product.id}/${Date.now()}_${file.name}`;
+        const { data: up, error: upErr } = await sb.storage.from('product-images').upload(path, file, { upsert: true });
+        if (upErr) throw upErr;
+        const { data: { publicUrl } } = sb.storage.from('product-images').getPublicUrl(up.path);
+        urls.push(publicUrl);
+      }
+
+      // 3. Save image URLs (hero is urls[0] — main photo) and publish
+      const { error: updErr } = await sb.from('products').update({ images: urls, status: 'active' }).eq('id', product.id);
+      if (updErr) throw updErr;
+
+      statusEl.textContent = 'created ✓';
+      statusEl.className = 'status ok';
+      log(`✓ ${g.name} — ${urls.length} images uploaded, product live`);
+      done++;
+    } catch (e) {
+      statusEl.textContent = 'failed';
+      statusEl.className = 'status err';
+      log(`✗ ${g.name} — ${e.message || e}`);
+      failed++;
+    }
+  }
+  document.getElementById('progressText').textContent = `Done: ${done} created, ${failed} failed.`;
+  btn.disabled = false;
+}
+</script>
+</body>
+</html>

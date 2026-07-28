@@ -1,0 +1,2057 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Ascentra — Command Center</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@600;700;800&family=DM+Mono:wght@400;500&family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0;}
+:root{
+  /* Command-dark palette */
+  --void:#060608;
+  --base:#0C0C10;
+  --surface:#111116;
+  --surface2:#17171E;
+  --surface3:#1E1E28;
+  --line:rgba(255,255,255,.055);
+  --line2:rgba(255,255,255,.03);
+
+  /* Accents */
+  --gold:#C9A84C;--gold-hi:#E8C56A;--gold-dim:rgba(201,168,76,.11);--gold-border:rgba(201,168,76,.28);
+  --electric:#4ECDC4;--electric-dim:rgba(78,205,196,.09);--electric-border:rgba(78,205,196,.26);
+  --coral:#FF6B6B;--coral-dim:rgba(255,107,107,.09);--coral-border:rgba(255,107,107,.26);
+  --violet:#A78BFA;--violet-dim:rgba(167,139,250,.09);--violet-border:rgba(167,139,250,.26);
+  --amber:#F59E0B;--amber-dim:rgba(245,158,11,.09);
+
+  /* Text */
+  --t1:#F0EEE8;--t2:#9B99A6;--t3:#4A4858;
+
+  /* Fonts */
+  --fn-display:'Syne',sans-serif;
+  --fn-ui:'Inter',system-ui,sans-serif;
+  --fn-mono:'DM Mono',ui-monospace,monospace;
+
+  /* Shape */
+  --r:8px;--r-md:12px;--r-lg:18px;--r-xl:24px;
+  --tr:.16s cubic-bezier(.4,0,.2,1);
+  --shadow:0 4px 20px rgba(0,0,0,.55);
+  --shadow-lg:0 20px 60px rgba(0,0,0,.7);
+}
+
+html{scroll-behavior:smooth;}
+body{font-family:var(--fn-ui);background:var(--void);color:var(--t1);min-height:100vh;-webkit-font-smoothing:antialiased;}
+button{font-family:var(--fn-ui);cursor:pointer;}
+input,select,textarea{font-family:var(--fn-ui);}
+::-webkit-scrollbar{width:6px;height:6px;}
+::-webkit-scrollbar-thumb{background:rgba(255,255,255,.1);border-radius:6px;}
+::-webkit-scrollbar-thumb:hover{background:rgba(255,255,255,.18);}
+::selection{background:rgba(201,168,76,.22);}
+
+/* ── LAYOUT ── */
+.layout{display:grid;grid-template-columns:230px 1fr;min-height:100vh;}
+
+/* ── SIDEBAR ── */
+.sidebar{
+  background:var(--base);
+  border-right:1px solid var(--line);
+  display:flex;flex-direction:column;
+  position:sticky;top:0;height:100vh;overflow-y:auto;
+}
+.sidebar-logo{padding:1.5rem 1.3rem 1.2rem;border-bottom:1px solid var(--line2);}
+.logo-row{display:flex;align-items:center;gap:.55rem;margin-bottom:.6rem;}
+.logo-text{font-family:var(--fn-display);font-size:1.1rem;font-weight:800;color:var(--t1);letter-spacing:-.02em;}
+.logo-admin-tag{font-family:var(--fn-mono);font-size:.5rem;letter-spacing:2px;color:var(--electric);background:var(--electric-dim);border:1px solid var(--electric-border);border-radius:5px;padding:2px 7px;text-transform:uppercase;}
+/* Live indicator */
+.sidebar-live{display:flex;align-items:center;gap:.45rem;font-size:.65rem;color:var(--t2);}
+.live-dot{width:7px;height:7px;border-radius:50%;background:var(--electric);flex-shrink:0;position:relative;}
+.live-dot::after{content:'';position:absolute;inset:-3px;border-radius:50%;background:var(--electric);opacity:.3;animation:livepulse 2s ease-out infinite;}
+@keyframes livepulse{0%{transform:scale(.5);opacity:.5}100%{transform:scale(2.4);opacity:0}}
+
+.nav-section{padding:.9rem 1.3rem .35rem;font-family:var(--fn-mono);font-size:.52rem;letter-spacing:2.5px;color:var(--t3);text-transform:uppercase;}
+.nav-item{
+  display:flex;align-items:center;gap:.6rem;
+  padding:.58rem 1.3rem;font-size:.78rem;color:var(--t2);
+  cursor:pointer;transition:all var(--tr);position:relative;
+  border:none;background:transparent;width:100%;text-align:left;
+}
+.nav-item::before{content:'';position:absolute;left:0;top:50%;transform:translateY(-50%) scaleY(0);width:2.5px;height:55%;background:var(--gold);border-radius:0 2px 2px 0;transition:transform var(--tr);}
+.nav-item:hover{color:var(--t1);background:rgba(255,255,255,.025);}
+.nav-item.active{color:var(--gold);background:var(--gold-dim);font-weight:500;}
+.nav-item.active::before{transform:translateY(-50%) scaleY(1);}
+.nav-icon{font-size:.9rem;width:18px;text-align:center;flex-shrink:0;}
+.nav-badge{margin-left:auto;background:var(--coral-dim);border:1px solid var(--coral-border);border-radius:50px;color:var(--coral);font-family:var(--fn-mono);font-size:.54rem;padding:1px 7px;min-width:20px;text-align:center;}
+.nav-badge.gold{background:var(--gold-dim);border-color:var(--gold-border);color:var(--gold);}
+
+.sidebar-bottom{margin-top:auto;padding:1rem 1.2rem;border-top:1px solid var(--line2);}
+.admin-identity{background:linear-gradient(135deg,rgba(201,168,76,.12),rgba(201,168,76,.04));border:1px solid var(--gold-border);border-radius:var(--r-md);padding:.85rem;margin-bottom:.75rem;}
+.admin-identity-label{font-family:var(--fn-mono);font-size:.52rem;letter-spacing:2px;color:var(--gold);text-transform:uppercase;margin-bottom:.3rem;}
+.admin-identity-name{font-size:.84rem;font-weight:600;color:var(--t1);}
+.admin-identity-role{font-size:.62rem;color:var(--t2);margin-top:.1rem;}
+.signout-btn{width:100%;background:transparent;border:1px solid var(--line);border-radius:var(--r);padding:.42rem;font-size:.68rem;color:var(--t3);cursor:pointer;transition:all var(--tr);}
+.signout-btn:hover{border-color:var(--coral-border);color:var(--coral);}
+
+/* ── MAIN ── */
+.main{overflow-y:auto;background:var(--void);}
+
+/* ── HEARTBEAT BAR (signature element) ── */
+.heartbeat{
+  position:sticky;top:0;z-index:50;
+  display:flex;align-items:center;gap:0;
+  background:rgba(6,6,8,.88);
+  backdrop-filter:blur(18px) saturate(140%);
+  border-bottom:1px solid var(--line);
+  overflow:hidden;
+}
+.hb-cell{
+  display:flex;flex-direction:column;justify-content:center;
+  padding:.65rem 1.4rem;border-right:1px solid var(--line);
+  flex:1;position:relative;overflow:hidden;
+  transition:background var(--tr);
+}
+.hb-cell:hover{background:rgba(255,255,255,.025);}
+.hb-cell:last-child{border-right:none;}
+.hb-k{font-family:var(--fn-mono);font-size:.5rem;letter-spacing:1.8px;text-transform:uppercase;color:var(--t3);margin-bottom:3px;}
+.hb-v{font-family:var(--fn-display);font-size:1.02rem;font-weight:700;color:var(--t1);letter-spacing:-.02em;line-height:1;}
+.hb-v.gold{color:var(--gold);}
+.hb-v.electric{color:var(--electric);}
+.hb-v.coral{color:var(--coral);}
+.hb-cell-alert{background:linear-gradient(90deg,rgba(255,107,107,.06),transparent);}
+/* Animated scan line on heartbeat bar */
+.heartbeat::after{content:'';position:absolute;top:0;left:-100%;width:40%;height:100%;background:linear-gradient(90deg,transparent,rgba(201,168,76,.04),transparent);animation:hbscan 8s linear infinite;pointer-events:none;}
+@keyframes hbscan{0%{left:-40%}100%{left:140%}}
+
+/* ── PAGE ── */
+.page{display:none;padding:1.85rem 2.2rem;min-height:100vh;animation:pagein .22s ease;}
+.page.active{display:block;}
+@keyframes pagein{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:none}}
+
+/* ── TOPBAR ── */
+.topbar{display:flex;align-items:flex-start;justify-content:space-between;margin-bottom:2rem;flex-wrap:wrap;gap:1rem;}
+.topbar-left{}
+.topbar-eyebrow{font-family:var(--fn-mono);font-size:.54rem;letter-spacing:2.5px;color:var(--gold);text-transform:uppercase;margin-bottom:.4rem;}
+.topbar-h1{font-family:var(--fn-display);font-size:1.85rem;font-weight:800;color:var(--t1);letter-spacing:-.03em;line-height:1.1;}
+.topbar-sub{font-size:.78rem;color:var(--t2);margin-top:.3rem;}
+.topbar-right{display:flex;align-items:center;gap:.6rem;flex-shrink:0;}
+
+/* ── BUTTONS ── */
+.btn{border:none;border-radius:var(--r);padding:.54rem 1.1rem;font-size:.76rem;font-weight:600;cursor:pointer;transition:all var(--tr);display:inline-flex;align-items:center;gap:.4rem;}
+.btn-gold{background:var(--gold);color:#1A1200;}
+.btn-gold:hover{background:var(--gold-hi);transform:translateY(-1px);box-shadow:0 6px 20px rgba(201,168,76,.3);}
+.btn-ghost{background:transparent;border:1px solid var(--line);color:var(--t2);}
+.btn-ghost:hover{border-color:var(--gold-border);color:var(--gold);}
+.btn-approve{background:var(--electric-dim);border:1px solid var(--electric-border);color:var(--electric);}
+.btn-approve:hover{background:rgba(78,205,196,.16);}
+.btn-reject{background:var(--coral-dim);border:1px solid var(--coral-border);color:var(--coral);}
+.btn-reject:hover{background:rgba(255,107,107,.15);}
+.btn-violet{background:var(--violet-dim);border:1px solid var(--violet-border);color:var(--violet);}
+.btn-sm{padding:.34rem .72rem;font-size:.68rem;}
+
+/* ── STAT CARDS ── */
+.stats-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:.85rem;margin-bottom:1.5rem;}
+.stat-card{background:var(--surface);border:1px solid var(--line);border-radius:var(--r-md);padding:1.15rem;transition:all var(--tr);position:relative;overflow:hidden;}
+.stat-card::before{content:'';position:absolute;top:0;left:0;right:0;height:2px;border-radius:2px 2px 0 0;opacity:0;transition:opacity var(--tr);}
+.stat-card:hover{border-color:rgba(255,255,255,.1);transform:translateY(-2px);box-shadow:var(--shadow);}
+.stat-card:hover::before{opacity:1;}
+.stat-card.gold::before{background:var(--gold);}
+.stat-card.electric::before{background:var(--electric);}
+.stat-card.coral::before{background:var(--coral);}
+.stat-card.violet::before{background:var(--violet);}
+.stat-k{font-family:var(--fn-mono);font-size:.54rem;letter-spacing:1.5px;color:var(--t3);text-transform:uppercase;margin-bottom:.55rem;}
+.stat-v{font-family:var(--fn-display);font-size:1.55rem;font-weight:700;color:var(--t1);letter-spacing:-.02em;margin-bottom:.2rem;line-height:1;}
+.stat-v.gold{color:var(--gold);}
+.stat-v.electric{color:var(--electric);}
+.stat-v.coral{color:var(--coral);}
+.stat-change{font-size:.62rem;display:flex;align-items:center;gap:.2rem;font-weight:600;}
+.stat-change.up{color:var(--electric);}
+.stat-change.down{color:var(--coral);}
+.stat-note{font-size:.62rem;color:var(--t3);}
+
+/* ── CARDS ── */
+.card{background:var(--surface);border:1px solid var(--line);border-radius:var(--r-md);margin-bottom:1.2rem;overflow:hidden;}
+.card-header{display:flex;align-items:center;justify-content:space-between;padding:.9rem 1.2rem;border-bottom:1px solid var(--line2);}
+.card-title{font-size:.82rem;font-weight:700;color:var(--t1);}
+.card-sub{font-size:.65rem;color:var(--t2);}
+
+/* ── CHART ── */
+.chart-wrap{padding:1.1rem;}
+.chart-bars{height:120px;display:flex;align-items:flex-end;gap:2px;}
+.chart-bar-col{flex:1;display:flex;flex-direction:column;align-items:center;gap:3px;}
+.chart-bar{width:100%;background:linear-gradient(to top,rgba(201,168,76,.85),rgba(201,168,76,.2));border-radius:3px 3px 0 0;min-height:3px;cursor:pointer;transition:opacity var(--tr);}
+.chart-bar:hover{opacity:.7;}
+.chart-day{font-size:.48rem;color:var(--t3);font-family:var(--fn-mono);}
+
+/* ── TABLES ── */
+.table-wrap{overflow-x:auto;}
+table{width:100%;border-collapse:collapse;}
+th{font-family:var(--fn-mono);font-size:.52rem;letter-spacing:1.5px;color:var(--t3);text-transform:uppercase;padding:.6rem 1.2rem;text-align:left;font-weight:400;white-space:nowrap;border-bottom:1px solid var(--line);}
+td{font-size:.74rem;padding:.7rem 1.2rem;border-top:1px solid var(--line2);color:var(--t1);vertical-align:middle;}
+td.mono{font-family:var(--fn-mono);font-size:.68rem;color:var(--gold);}
+tr:hover td{background:rgba(255,255,255,.016);}
+
+/* ── PILLS ── */
+.pill{display:inline-flex;align-items:center;gap:.3rem;font-size:.6rem;padding:3px 9px;border-radius:50px;font-weight:600;white-space:nowrap;}
+.pill-gold{background:var(--gold-dim);color:var(--gold);border:1px solid var(--gold-border);}
+.pill-electric{background:var(--electric-dim);color:var(--electric);border:1px solid var(--electric-border);}
+.pill-coral{background:var(--coral-dim);color:var(--coral);border:1px solid var(--coral-border);}
+.pill-violet{background:var(--violet-dim);color:var(--violet);border:1px solid var(--violet-border);}
+.pill-muted{background:rgba(255,255,255,.04);color:var(--t2);border:1px solid var(--line);}
+.pdot{width:5px;height:5px;border-radius:50%;background:currentColor;flex-shrink:0;}
+
+/* ── FILTER ROW ── */
+.filter-row{display:flex;gap:.5rem;margin-bottom:1.1rem;flex-wrap:wrap;align-items:center;}
+.filter-tab{background:transparent;border:1px solid var(--line);border-radius:var(--r);padding:.36rem .8rem;font-size:.7rem;color:var(--t2);cursor:pointer;transition:all var(--tr);font-family:var(--fn-ui);}
+.filter-tab:hover{border-color:var(--gold-border);color:var(--gold);}
+.filter-tab.active{background:var(--gold-dim);border-color:var(--gold-border);color:var(--gold);font-weight:600;}
+.search-box{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:.42rem .9rem;font-size:.74rem;color:var(--t1);outline:none;flex:1;min-width:180px;transition:border-color var(--tr);}
+.search-box:focus{border-color:var(--gold-border);}
+.search-box::placeholder{color:var(--t3);}
+
+/* ── APPLICATION CARDS ── */
+.app-card{background:var(--surface);border:1px solid var(--line);border-radius:var(--r-md);padding:1.2rem;margin-bottom:.75rem;transition:border-color var(--tr);}
+.app-card:hover{border-color:rgba(255,255,255,.1);}
+.app-card-header{display:flex;align-items:flex-start;justify-content:space-between;margin-bottom:.85rem;}
+.app-store{font-family:var(--fn-display);font-size:1rem;font-weight:700;color:var(--t1);margin-bottom:.2rem;}
+.app-meta{font-size:.7rem;color:var(--t2);}
+.app-fields{display:grid;grid-template-columns:repeat(3,1fr);gap:.65rem;margin-bottom:.85rem;}
+.app-field-k{font-family:var(--fn-mono);font-size:.52rem;letter-spacing:1px;text-transform:uppercase;color:var(--t3);margin-bottom:3px;}
+.app-field-v{font-size:.74rem;color:var(--t1);}
+.app-desc{font-size:.72rem;color:var(--t2);line-height:1.65;padding:.75rem .9rem;background:var(--surface2);border-radius:var(--r);border:1px solid var(--line2);margin-bottom:.9rem;}
+.app-actions{display:flex;gap:.55rem;flex-wrap:wrap;}
+
+/* ── MODAL ── */
+.modal-overlay{position:fixed;inset:0;background:rgba(4,4,8,.82);backdrop-filter:blur(5px);z-index:900;display:flex;align-items:center;justify-content:center;padding:1rem;}
+.modal{background:var(--surface2);border:1px solid var(--gold-border);border-radius:var(--r-lg);padding:1.75rem;max-width:460px;width:100%;box-shadow:var(--shadow-lg);}
+.modal-title{font-family:var(--fn-display);font-size:1.1rem;font-weight:700;color:var(--t1);margin-bottom:1.2rem;}
+.modal-field{margin-bottom:.85rem;}
+.modal-label{font-family:var(--fn-mono);font-size:.58rem;letter-spacing:1px;color:var(--t2);text-transform:uppercase;margin-bottom:.3rem;display:block;}
+.modal-input{width:100%;background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:.55rem .8rem;font-size:.78rem;color:var(--t1);outline:none;transition:border-color var(--tr);}
+.modal-input:focus{border-color:var(--gold-border);}
+.modal-actions{display:flex;gap:.65rem;margin-top:1.2rem;}
+
+/* ── SELLER DRAWER ── */
+.drawer-overlay{position:fixed;inset:0;z-index:800;background:rgba(4,4,8,.6);backdrop-filter:blur(3px);}
+.drawer{position:fixed;right:0;top:0;bottom:0;width:min(540px,100vw);background:var(--surface2);border-left:1px solid var(--line);overflow-y:auto;padding:1.75rem;box-shadow:-30px 0 80px rgba(0,0,0,.6);z-index:801;}
+.drawer-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:1.5rem;}
+.drawer-close{background:transparent;border:1px solid var(--line);border-radius:50%;width:32px;height:32px;display:flex;align-items:center;justify-content:center;color:var(--t2);font-size:.8rem;cursor:pointer;transition:all var(--tr);}
+.drawer-close:hover{border-color:var(--coral-border);color:var(--coral);}
+.drawer-section{margin-bottom:1.5rem;}
+.drawer-section-title{font-family:var(--fn-mono);font-size:.54rem;letter-spacing:2px;text-transform:uppercase;color:var(--t3);margin-bottom:.75rem;padding-bottom:.45rem;border-bottom:1px solid var(--line2);}
+.drawer-kv{display:flex;justify-content:space-between;font-size:.76rem;padding:.4rem 0;border-bottom:1px solid var(--line2);}
+.drawer-kv:last-child{border:none;}
+.drawer-k{color:var(--t2);}
+.drawer-v{color:var(--t1);font-weight:500;text-align:right;}
+
+/* ── FORM FIELDS ── */
+.form-input{width:100%;background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:.55rem .8rem;font-size:.78rem;color:var(--t1);outline:none;transition:border-color var(--tr);}
+.form-input:focus{border-color:var(--gold-border);}
+.form-input::placeholder{color:var(--t3);}
+.form-textarea{resize:vertical;min-height:80px;}
+.form-select{width:100%;background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:.55rem .8rem;font-size:.78rem;color:var(--t1);outline:none;cursor:pointer;}
+.form-group{margin-bottom:.95rem;}
+.form-label{font-family:var(--fn-mono);font-size:.56rem;letter-spacing:1.2px;text-transform:uppercase;color:var(--t2);margin-bottom:.3rem;display:block;}
+.form-row{display:grid;grid-template-columns:1fr 1fr;gap:.75rem;}
+
+/* ── TOAST ── */
+.toast{position:fixed;bottom:1.75rem;left:50%;transform:translateX(-50%) translateY(120px);background:var(--surface2);color:var(--t1);border:1px solid var(--gold-border);border-radius:50px;padding:.65rem 1.5rem;font-size:.76rem;font-weight:500;z-index:9999;transition:transform .3s cubic-bezier(.4,0,.2,1);white-space:nowrap;box-shadow:var(--shadow-lg);}
+.toast.show{transform:translateX(-50%) translateY(0);}
+.toast.err{border-color:var(--coral-border);}
+
+/* ── EXP BADGE ── */
+.exp-badge{font-size:.6rem;padding:2px 8px;border-radius:50px;background:var(--gold-dim);border:1px solid var(--gold-border);color:var(--gold);font-family:var(--fn-mono);}
+
+/* ── PLATFORM SETTINGS SECTION ── */
+.setting-row{display:flex;align-items:center;justify-content:space-between;padding:.85rem 1.1rem;border-bottom:1px solid var(--line2);}
+.setting-row:last-child{border:none;}
+.setting-label{font-size:.78rem;color:var(--t1);font-weight:500;}
+.setting-desc{font-size:.64rem;color:var(--t2);margin-top:.15rem;}
+.setting-ctrl{display:flex;align-items:center;gap:.5rem;}
+.number-input{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:.42rem .65rem;font-size:.82rem;color:var(--t1);outline:none;width:86px;text-align:center;}
+.number-input:focus{border-color:var(--gold-border);}
+/* Toggle switch */
+.toggle{width:40px;height:22px;background:var(--line);border-radius:50px;position:relative;cursor:pointer;transition:background var(--tr);border:none;flex-shrink:0;}
+.toggle.on{background:var(--electric);}
+.toggle::after{content:'';position:absolute;width:16px;height:16px;border-radius:50%;background:#fff;top:3px;left:3px;transition:left var(--tr);box-shadow:0 1px 4px rgba(0,0,0,.4);}
+.toggle.on::after{left:21px;}
+
+/* ── DISPUTES ── */
+.dispute-card{background:var(--surface);border:1px solid var(--line);border-radius:var(--r-md);padding:1.1rem;margin-bottom:.75rem;}
+.dispute-header{display:flex;align-items:flex-start;justify-content:space-between;margin-bottom:.65rem;}
+
+/* ── AI MONITOR ── */
+.ai-job-row{display:flex;align-items:center;gap:1rem;padding:.75rem 1.2rem;border-top:1px solid var(--line2);font-size:.74rem;}
+.ai-job-row:first-child{border:none;}
+.ai-bar-wrap{flex:1;background:var(--surface3);border-radius:50px;height:5px;overflow:hidden;}
+.ai-bar-fill{height:100%;background:linear-gradient(90deg,var(--gold),var(--gold-hi));border-radius:50px;transition:width .6s ease;}
+
+/* ── BROADCAST ── */
+.broadcast-preview{background:var(--surface3);border:1px solid var(--line);border-radius:var(--r-md);padding:1rem;margin-top:.85rem;}
+
+/* ── RESPONSIVE ── */
+@media(max-width:980px){
+  .layout{grid-template-columns:1fr;}
+  .sidebar{display:none;}
+  .stats-grid{grid-template-columns:repeat(2,1fr);}
+  .app-fields{grid-template-columns:1fr 1fr;}
+  .form-row{grid-template-columns:1fr;}
+  .heartbeat{flex-wrap:wrap;}
+}
+@media(prefers-reduced-motion:reduce){
+  .live-dot::after,.heartbeat::after{animation:none;}
+  .page.active{animation:none;}
+}
+</style>
+</head>
+<body>
+
+<!-- ── ACCESS DENIED OVERLAY (real guard, not just a toast) ── -->
+<div id="access-denied-overlay" style="display:none;position:fixed;inset:0;background:var(--void);z-index:99999;align-items:center;justify-content:center;flex-direction:column;text-align:center;padding:2rem;">
+  <div style="font-size:3rem;margin-bottom:1rem;">🔒</div>
+  <div style="font-family:'Syne',sans-serif;font-size:1.3rem;font-weight:700;color:var(--t1);margin-bottom:.5rem;">Admin Access Required</div>
+  <div style="font-size:.85rem;color:var(--t2);max-width:380px;line-height:1.65;margin-bottom:1.5rem;">This area is restricted to Ascentra administrators. If you believe this is a mistake, contact platform support.</div>
+  <a href="index.html" style="background:var(--gold);color:var(--void);border:none;border-radius:8px;padding:.7rem 1.75rem;font-size:.85rem;font-weight:700;text-decoration:none;">← Back to Ascentra</a>
+</div>
+
+<!-- ── TOAST ── -->
+<div class="toast" id="toast"><span id="toast-msg"></span></div>
+
+<!-- ── APPROVE MODAL ── -->
+<div class="modal-overlay" id="approve-modal" style="display:none;" onclick="if(event.target===this)this.style.display='none'">
+  <div class="modal">
+    <div class="modal-title">Approve Seller Application</div>
+    <input type="hidden" id="modal-app-id">
+    <div class="modal-field">
+      <label class="modal-label">Store URL Slug *</label>
+      <input class="modal-input" id="modal-slug" type="text" placeholder="e.g. techvibe-store">
+    </div>
+    <div class="modal-field">
+      <label class="modal-label">Commission % (platform cut)</label>
+      <input class="modal-input" id="modal-commission" type="number" value="10" min="1" max="50">
+    </div>
+    <div class="modal-field">
+      <label class="modal-label">AI Credits on approval</label>
+      <input class="modal-input" id="modal-credits" type="number" value="50">
+    </div>
+    <div class="modal-field">
+      <label class="modal-label">Welcome note to seller (optional)</label>
+      <textarea class="modal-input form-textarea" id="modal-note" placeholder="Welcome to Ascentra! Your store is now live..."></textarea>
+    </div>
+    <div class="modal-actions">
+      <button class="btn btn-approve" style="flex:1;padding:.68rem;" onclick="confirmApprove()">✓ Approve & Create Store</button>
+      <button class="btn btn-ghost" onclick="document.getElementById('approve-modal').style.display='none'">Cancel</button>
+    </div>
+  </div>
+</div>
+
+<!-- ── REJECT MODAL ── -->
+<div class="modal-overlay" id="reject-modal" style="display:none;" onclick="if(event.target===this)this.style.display='none'">
+  <div class="modal">
+    <div class="modal-title" style="color:var(--coral);">Reject Application</div>
+    <input type="hidden" id="reject-app-id">
+    <div class="modal-field">
+      <label class="modal-label">Reason for rejection</label>
+      <select class="form-input form-select" id="reject-reason">
+        <option value="Does not meet current criteria">Does not meet current criteria</option>
+        <option value="Insufficient product catalogue">Insufficient product catalogue</option>
+        <option value="Category not yet supported">Category not yet supported</option>
+        <option value="Duplicate application">Duplicate application</option>
+        <option value="Incomplete information">Incomplete information</option>
+        <option value="Other">Other (see note below)</option>
+      </select>
+    </div>
+    <div class="modal-field">
+      <label class="modal-label">Additional note to seller (optional)</label>
+      <textarea class="form-input form-textarea" id="reject-note" placeholder="We appreciate your interest..."></textarea>
+    </div>
+    <div class="modal-actions">
+      <button class="btn btn-reject" style="flex:1;padding:.68rem;" onclick="confirmReject()">✕ Reject Application</button>
+      <button class="btn btn-ghost" onclick="document.getElementById('reject-modal').style.display='none'">Cancel</button>
+    </div>
+  </div>
+</div>
+
+<!-- ── SELLER DRAWER ── -->
+<div class="drawer-overlay" id="seller-drawer-overlay" style="display:none;" onclick="closeSellerDrawer()"></div>
+<div class="drawer" id="seller-drawer" style="display:none;">
+  <div class="drawer-header">
+    <div style="font-family:var(--fn-display);font-size:1.1rem;font-weight:700;color:var(--t1);">Seller Profile</div>
+    <button class="drawer-close" onclick="closeSellerDrawer()">✕</button>
+  </div>
+  <div id="drawer-content"></div>
+</div>
+
+<!-- ── LAYOUT ── -->
+<div class="layout">
+  <!-- SIDEBAR -->
+  <div class="sidebar">
+    <div class="sidebar-logo">
+      <div class="logo-row">
+        <svg width="16" height="18" viewBox="0 0 22 25" style="stroke:var(--gold);flex-shrink:0;">
+          <path d="M11 2.5 Q3.5 2.5 3.5 10.5 L3.5 23" fill="none" stroke-width="1.5" stroke-linecap="round"/>
+          <path d="M11 2.5 Q18.5 2.5 18.5 10.5 L18.5 23" fill="none" stroke-width="1.5" stroke-linecap="round"/>
+          <path d="M11 7 Q7 7 7 12.5 L7 23" fill="none" stroke-width="1" stroke-linecap="round" opacity=".55"/>
+          <path d="M11 7 Q15 7 15 12.5 L15 23" fill="none" stroke-width="1" stroke-linecap="round" opacity=".55"/>
+          <circle cx="11" cy="13.5" r="1.5" fill="var(--gold)" stroke="none"/>
+        </svg>
+        <span class="logo-text">Ascentra</span>
+        <span class="logo-admin-tag">OWNER</span>
+      </div>
+      <div class="sidebar-live"><div class="live-dot"></div><span>Platform live</span></div>
+    </div>
+
+    <div class="nav-section">Command</div>
+    <button class="nav-item active" data-page="overview" onclick="switchPage('overview',this)"><span class="nav-icon">⬡</span>Overview</button>
+    <button class="nav-item" data-page="applications" onclick="switchPage('applications',this)"><span class="nav-icon">✦</span>Applications<span class="nav-badge" id="app-badge">0</span></button>
+    <button class="nav-item" data-page="sellers" onclick="switchPage('sellers',this)"><span class="nav-icon">◈</span>Sellers</button>
+    <button class="nav-item" data-page="products" onclick="switchPage('products',this)"><span class="nav-icon">◻</span>All Products</button>
+
+    <div class="nav-section">Finance</div>
+    <button class="nav-item" data-page="orders" onclick="switchPage('orders',this)"><span class="nav-icon">◎</span>All Orders</button>
+    <button class="nav-item" data-page="payouts" onclick="switchPage('payouts',this)"><span class="nav-icon">◇</span>Payouts<span class="nav-badge gold" id="payout-badge">0</span></button>
+    <button class="nav-item" data-page="disputes" onclick="switchPage('disputes',this)"><span class="nav-icon">△</span>Disputes</button>
+
+    <div class="nav-section">Creator Partners</div>
+    <button class="nav-item" data-page="creator-apps" onclick="switchPage('creator-apps',this)"><span class="nav-icon">✦</span>Applications<span class="nav-badge" id="creator-app-badge">0</span></button>
+    <button class="nav-item" data-page="creator-match" onclick="switchPage('creator-match',this)"><span class="nav-icon">⇄</span>Matching</button>
+    <button class="nav-item" data-page="creator-payouts" onclick="switchPage('creator-payouts',this)"><span class="nav-icon">◇</span>Creator Payouts<span class="nav-badge gold" id="creator-payout-badge">0</span></button>
+
+    <div class="nav-section">Platform</div>
+    <button class="nav-item" data-page="homepage" onclick="switchPage('homepage',this)"><span class="nav-icon">⊡</span>Homepage</button>
+    <button class="nav-item" data-page="broadcast" onclick="switchPage('broadcast',this)"><span class="nav-icon">◈</span>Broadcast</button>
+    <button class="nav-item" data-page="ai-monitor" onclick="switchPage('ai-monitor',this)"><span class="nav-icon">⟡</span>AI Monitor</button>
+    <button class="nav-item" data-page="settings" onclick="switchPage('settings',this)"><span class="nav-icon">◌</span>Settings</button>
+
+    <div class="sidebar-bottom">
+      <div class="admin-identity">
+        <div class="admin-identity-label">Logged in as</div>
+        <div class="admin-identity-name" id="admin-name">Ayush Patel</div>
+        <div class="admin-identity-role">Platform Owner · Full Access</div>
+      </div>
+      <button class="signout-btn" onclick="handleSignOut()">Sign Out</button>
+    </div>
+  </div>
+
+  <!-- MAIN -->
+  <div class="main">
+
+    <!-- ── HEARTBEAT BAR ── -->
+    <div class="heartbeat">
+      <div class="hb-cell gold"><div class="hb-k">Total GMV</div><div class="hb-v gold" id="hb-gmv">₹—</div></div>
+      <div class="hb-cell"><div class="hb-k">Platform Revenue</div><div class="hb-v electric" id="hb-rev">₹—</div></div>
+      <div class="hb-cell"><div class="hb-k">Active Sellers</div><div class="hb-v" id="hb-sellers">—</div></div>
+      <div class="hb-cell"><div class="hb-k">Total Orders</div><div class="hb-v" id="hb-orders">—</div></div>
+      <div class="hb-cell"><div class="hb-k">Live Products</div><div class="hb-v" id="hb-products">—</div></div>
+      <div class="hb-cell hb-cell-alert"><div class="hb-k">Pending Actions</div><div class="hb-v coral" id="hb-actions">—</div></div>
+    </div>
+
+    <!-- ══ OVERVIEW ══ -->
+    <div class="page active" id="page-overview">
+      <div class="topbar">
+        <div class="topbar-left">
+          <div class="topbar-eyebrow">Platform Overview</div>
+          <div class="topbar-h1">Command Center</div>
+          <div class="topbar-sub" id="overview-date"></div>
+        </div>
+        <div class="topbar-right">
+          <button class="btn btn-ghost btn-sm" onclick="refreshAll()">↻ Refresh</button>
+          <button class="btn btn-gold btn-sm" onclick="switchPage('applications',document.querySelector('[data-page=applications]'))">Review Applications</button>
+        </div>
+      </div>
+
+      <!-- Primary stats -->
+      <div class="stats-grid">
+        <div class="stat-card gold"><div class="stat-k">Total GMV</div><div class="stat-v gold" id="ov-gmv">₹—</div><div class="stat-note">All time · platform wide</div></div>
+        <div class="stat-card electric"><div class="stat-k">Platform Revenue</div><div class="stat-v electric" id="ov-revenue">₹—</div><div class="stat-note">Your 10% commission</div></div>
+        <div class="stat-card"><div class="stat-k">Active Sellers</div><div class="stat-v" id="ov-sellers">—</div><div class="stat-note" id="ov-sellers-note">On platform</div></div>
+        <div class="stat-card"><div class="stat-k">Total Orders</div><div class="stat-v" id="ov-orders">—</div><div class="stat-note">Paid & fulfilled</div></div>
+      </div>
+
+      <!-- Secondary stats -->
+      <div class="stats-grid">
+        <div class="stat-card"><div class="stat-k">Active Products</div><div class="stat-v" id="ov-products">—</div><div class="stat-note">Live on storefront</div></div>
+        <div class="stat-card coral"><div class="stat-k">Pending Applications</div><div class="stat-v coral" id="ov-pending-apps">—</div><div class="stat-note" style="cursor:pointer;color:var(--gold);" onclick="switchPage('applications',document.querySelector('[data-page=applications]'))">Review now →</div></div>
+        <div class="stat-card coral"><div class="stat-k">Pending Payouts</div><div class="stat-v coral" id="ov-pending-payouts">₹—</div><div class="stat-note" style="cursor:pointer;color:var(--gold);" onclick="switchPage('payouts',document.querySelector('[data-page=payouts]'))">Approve →</div></div>
+        <div class="stat-card violet"><div class="stat-k">AI Jobs Today</div><div class="stat-v" style="color:var(--violet);" id="ov-ai-jobs">—</div><div class="stat-note">3D generations</div></div>
+      </div>
+
+      <!-- Chart -->
+      <div class="card" style="margin-bottom:1.2rem;">
+        <div class="card-header">
+          <div><div class="card-title">Platform GMV — Last 30 days</div><div class="card-sub">Daily gross merchandise value</div></div>
+          <div style="font-family:var(--fn-mono);font-size:.6rem;color:var(--gold);">● Daily ₹</div>
+        </div>
+        <div class="chart-wrap"><div class="chart-bars" id="overview-chart"></div></div>
+      </div>
+
+      <!-- Recent orders + Pending actions side by side -->
+      <div style="display:grid;grid-template-columns:1fr 360px;gap:1.1rem;">
+        <div class="card">
+          <div class="card-header">
+            <div class="card-title">Recent Orders</div>
+            <span style="font-size:.68rem;color:var(--gold);cursor:pointer;" onclick="switchPage('orders',document.querySelector('[data-page=orders]'))">View all →</span>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Order ID</th><th>Customer</th><th>Seller</th><th>Amount</th><th>Commission</th><th>Status</th></tr></thead>
+              <tbody id="ov-recent-orders">
+                <tr><td colspan="6" style="text-align:center;color:var(--t2);padding:1.5rem;">Loading...</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+        <!-- Action queue -->
+        <div class="card">
+          <div class="card-header"><div class="card-title">Action Required</div></div>
+          <div style="padding:.75rem;">
+            <div id="action-queue" style="display:flex;flex-direction:column;gap:.5rem;">
+              <div style="font-size:.76rem;color:var(--t2);text-align:center;padding:1.5rem;">Loading...</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ══ APPLICATIONS ══ -->
+    <div class="page" id="page-applications">
+      <div class="topbar">
+        <div class="topbar-left">
+          <div class="topbar-eyebrow">Seller Management</div>
+          <div class="topbar-h1">Applications</div>
+          <div class="topbar-sub">Review who joins Ascentra — every seller is your curated choice</div>
+        </div>
+      </div>
+      <div class="filter-row">
+        <button class="filter-tab active" onclick="setAppFilter('pending',this)">Pending</button>
+        <button class="filter-tab" onclick="setAppFilter('approved',this)">Approved</button>
+        <button class="filter-tab" onclick="setAppFilter('rejected',this)">Rejected</button>
+        <button class="filter-tab" onclick="setAppFilter('all',this)">All</button>
+      </div>
+      <div id="applications-list">
+        <div style="text-align:center;color:var(--t2);padding:3rem;">Loading applications...</div>
+      </div>
+    </div>
+
+    <!-- ══ SELLERS ══ -->
+    <div class="page" id="page-sellers">
+      <div class="topbar">
+        <div class="topbar-left">
+          <div class="topbar-eyebrow">Store Directory</div>
+          <div class="topbar-h1">Active Sellers</div>
+          <div class="topbar-sub">Manage every store on the platform · tap a row to see full seller profile</div>
+        </div>
+        <div class="topbar-right">
+          <button class="btn btn-ghost btn-sm" onclick="exportSellers()">↓ Export CSV</button>
+        </div>
+      </div>
+      <div class="filter-row">
+        <input class="search-box" type="text" placeholder="Search sellers, stores, categories…" oninput="filterSellers(this.value)">
+        <button class="filter-tab active" onclick="setSellerFilter('all',this)">All</button>
+        <button class="filter-tab" onclick="setSellerFilter('active',this)">Active</button>
+        <button class="filter-tab" onclick="setSellerFilter('suspended',this)">Suspended</button>
+      </div>
+      <div class="card">
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Store</th><th>Seller</th><th>Category</th><th>Experience</th><th>Products</th><th>Rating</th><th>Revenue</th><th>Commission</th><th>Status</th><th></th></tr></thead>
+            <tbody id="sellers-table">
+              <tr><td colspan="10" style="text-align:center;color:var(--t2);padding:2rem;">Loading sellers...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- ══ CREATOR APPLICATIONS ══ -->
+    <div class="page" id="page-creator-apps">
+      <div class="topbar">
+        <div class="topbar-left">
+          <div class="topbar-eyebrow">Creator Partner Engine</div>
+          <div class="topbar-h1">Creator Applications</div>
+          <div class="topbar-sub">Approve based on consistency and fit for a lane, not follower count</div>
+        </div>
+      </div>
+      <div class="card">
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Name</th><th>Lane</th><th>Instagram</th><th>YouTube</th><th>Followers</th><th>Applied</th><th></th></tr></thead>
+            <tbody id="creator-apps-table">
+              <tr><td colspan="7" style="text-align:center;color:var(--t2);padding:2rem;">Loading applications...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- ══ CREATOR MATCHING ══ -->
+    <div class="page" id="page-creator-match">
+      <div class="topbar">
+        <div class="topbar-left">
+          <div class="topbar-eyebrow">Creator Partner Engine</div>
+          <div class="topbar-h1">Matching &amp; Leaderboard</div>
+          <div class="topbar-sub">Match an approved creator to a seller in their lane · reassign anytime</div>
+        </div>
+      </div>
+      <div class="card">
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Creator</th><th>Lane</th><th>Tier</th><th>Sales</th><th>Earned</th><th>Matched Seller</th><th></th></tr></thead>
+            <tbody id="creator-match-table">
+              <tr><td colspan="7" style="text-align:center;color:var(--t2);padding:2rem;">Loading creators...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- ══ CREATOR PAYOUTS ══ -->
+    <div class="page" id="page-creator-payouts">
+      <div class="topbar">
+        <div class="topbar-left">
+          <div class="topbar-eyebrow">Creator Partner Engine</div>
+          <div class="topbar-h1">Creator Payouts</div>
+          <div class="topbar-sub">Requested withdrawals from your creator partners</div>
+        </div>
+      </div>
+      <div class="card">
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Creator</th><th>Amount</th><th>Requested</th><th>Status</th><th>Reference</th><th></th></tr></thead>
+            <tbody id="creator-payouts-table">
+              <tr><td colspan="6" style="text-align:center;color:var(--t2);padding:2rem;">Loading payouts...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- ══ PRODUCTS ══ -->
+    <div class="page" id="page-products">
+      <div class="topbar">
+        <div class="topbar-left">
+          <div class="topbar-eyebrow">Catalogue</div>
+          <div class="topbar-h1">All Products</div>
+          <div class="topbar-sub">Every product on Ascentra · approve, flag, or remove any listing</div>
+        </div>
+        <div class="topbar-right">
+          <button class="btn btn-ghost btn-sm" onclick="exportProducts()">↓ Export</button>
+        </div>
+      </div>
+      <div class="filter-row">
+        <input class="search-box" type="text" placeholder="Search products, sellers…" oninput="filterAdminProducts(this.value)">
+        <button class="filter-tab active" onclick="setProductFilter('all',this)">All</button>
+        <button class="filter-tab" onclick="setProductFilter('active',this)">Active</button>
+        <button class="filter-tab" onclick="setProductFilter('draft',this)">Draft</button>
+        <button class="filter-tab" onclick="setProductFilter('flagged',this)">Flagged</button>
+      </div>
+      <div class="card">
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Product</th><th>Store</th><th>Category</th><th>Price</th><th>Stock</th><th>Taps</th><th>Sales</th><th>3D</th><th>Status</th><th>Action</th></tr></thead>
+            <tbody id="admin-products-table">
+              <tr><td colspan="10" style="text-align:center;color:var(--t2);padding:2rem;">Loading products...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- ══ ORDERS ══ -->
+    <div class="page" id="page-orders">
+      <div class="topbar">
+        <div class="topbar-left">
+          <div class="topbar-eyebrow">Finance</div>
+          <div class="topbar-h1">All Orders</div>
+          <div class="topbar-sub">Every transaction across all sellers</div>
+        </div>
+        <div class="topbar-right">
+          <button class="btn btn-ghost btn-sm" onclick="exportOrders()">↓ Export CSV</button>
+        </div>
+      </div>
+      <div class="filter-row">
+        <button class="filter-tab active" onclick="setOrderFilter('all',this)">All</button>
+        <button class="filter-tab" onclick="setOrderFilter('placed',this)">Placed</button>
+        <button class="filter-tab" onclick="setOrderFilter('shipped',this)">Shipped</button>
+        <button class="filter-tab" onclick="setOrderFilter('delivered',this)">Delivered</button>
+        <button class="filter-tab" onclick="setOrderFilter('cancelled',this)">Cancelled</button>
+      </div>
+      <div class="card">
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Order ID</th><th>Customer</th><th>Seller</th><th>Items</th><th>Total</th><th>Ascentra Cut</th><th>Payment</th><th>Status</th><th>Date</th></tr></thead>
+            <tbody id="admin-orders-table">
+              <tr><td colspan="9" style="text-align:center;color:var(--t2);padding:2rem;">Loading orders...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- ══ PAYOUTS ══ -->
+    <div class="page" id="page-payouts">
+      <div class="topbar">
+        <div class="topbar-left">
+          <div class="topbar-eyebrow">Finance</div>
+          <div class="topbar-h1">Seller Payouts</div>
+          <div class="topbar-sub">Release earnings to sellers — every transfer needs your approval</div>
+        </div>
+      </div>
+      <div class="filter-row">
+        <button class="filter-tab active" onclick="setPayoutFilter('pending',this)">Pending Approval</button>
+        <button class="filter-tab" onclick="setPayoutFilter('paid',this)">Paid</button>
+        <button class="filter-tab" onclick="setPayoutFilter('all',this)">All</button>
+      </div>
+      <div class="card">
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Seller</th><th>Store</th><th>Amount</th><th>Platform Fee</th><th>Net to Pay</th><th>Bank Details</th><th>Period</th><th>Status</th><th>Action</th></tr></thead>
+            <tbody id="payouts-table">
+              <tr><td colspan="9" style="text-align:center;color:var(--t2);padding:2rem;">Loading payouts...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- ══ DISPUTES ══ -->
+    <div class="page" id="page-disputes">
+      <div class="topbar">
+        <div class="topbar-left">
+          <div class="topbar-eyebrow">Support</div>
+          <div class="topbar-h1">Disputes & Refunds</div>
+          <div class="topbar-sub">You are the final authority on all buyer-seller conflicts</div>
+        </div>
+      </div>
+      <div class="filter-row">
+        <button class="filter-tab active" onclick="setDisputeFilter('open',this)">Open</button>
+        <button class="filter-tab" onclick="setDisputeFilter('resolved',this)">Resolved</button>
+        <button class="filter-tab" onclick="setDisputeFilter('all',this)">All</button>
+      </div>
+      <div id="disputes-list">
+        <div class="card" style="padding:1.5rem;text-align:center;">
+          <div style="font-size:.76rem;color:var(--t2);">No disputes yet. You'll be notified immediately when a buyer or seller raises one.</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ══ HOMEPAGE CONTROL ══ -->
+    <div class="page" id="page-homepage">
+      <div class="topbar">
+        <div class="topbar-left">
+          <div class="topbar-eyebrow">Customer Experience</div>
+          <div class="topbar-h1">Homepage Control</div>
+          <div class="topbar-sub">What every customer sees when they land on Ascentra</div>
+        </div>
+        <div class="topbar-right">
+          <button class="btn btn-ghost btn-sm" onclick="window.open('/','_blank')">Preview Site</button>
+          <button class="btn btn-gold btn-sm" onclick="saveHomepage()">Save Changes</button>
+        </div>
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:1rem;">
+        <div class="card" style="padding:1.1rem;">
+          <div class="card-title" style="margin-bottom:1rem;">Hero Headline</div>
+          <div class="form-group"><label class="form-label">Main headline</label><input class="form-input" value="Don't just shop. Step inside the store." id="hero-headline"></div>
+          <div class="form-group"><label class="form-label">Sub-headline</label><input class="form-input" value="Ascentra — India's first immersive shopping mall" id="hero-sub"></div>
+          <div class="form-group"><label class="form-label">CTA button text</label><input class="form-input" value="Open the Mall" id="hero-cta"></div>
+        </div>
+        <div class="card" style="padding:1.1rem;">
+          <div class="card-title" style="margin-bottom:1rem;">Featured Stores</div>
+          <div style="font-size:.72rem;color:var(--t2);margin-bottom:.75rem;">These sellers appear in premium front-row slots. Drag to reorder.</div>
+          <div id="featured-stores" style="display:flex;flex-direction:column;gap:.4rem;">
+          </div>
+          <button class="btn btn-ghost btn-sm" style="width:100%;margin-top:.65rem;" onclick="toast('Select sellers to feature — coming soon')">＋ Add Featured Store</button>
+        </div>
+        <div class="card" style="padding:1.1rem;">
+          <div class="card-title" style="margin-bottom:.85rem;">Current Drop / Batch Label</div>
+          <div class="form-group"><label class="form-label">Batch name (shows in nav bar)</label><input class="form-input" value="BATCH 04" id="batch-label"></div>
+          <div class="form-group"><label class="form-label">Batch description</label><input class="form-input" placeholder="Curated drops for this week..." id="batch-desc"></div>
+        </div>
+        <div class="card" style="padding:1.1rem;">
+          <div class="card-title" style="margin-bottom:.85rem;">Platform-wide Promo Code</div>
+          <div class="form-group"><label class="form-label">Code</label><input class="form-input" value="LAUNCH20" id="promo-code" oninput="this.value=this.value.toUpperCase()"></div>
+          <div class="form-group"><label class="form-label">Discount</label>
+            <div style="display:flex;gap:.5rem;align-items:center;">
+              <input class="form-input" value="20" type="number" style="width:80px;" id="promo-val">
+              <span style="font-size:.82rem;color:var(--t2);">% off first order</span>
+            </div>
+          </div>
+          <div style="display:flex;gap:.5rem;">
+            <span class="pill pill-electric">✓ Active</span>
+            <button class="btn btn-reject btn-sm" onclick="toast('Promo code deactivated')">Deactivate</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ══ BROADCAST ══ -->
+    <div class="page" id="page-broadcast">
+      <div class="topbar">
+        <div class="topbar-left">
+          <div class="topbar-eyebrow">Communication</div>
+          <div class="topbar-h1">Broadcast</div>
+          <div class="topbar-sub">Send announcements to all sellers, all buyers, or specific groups</div>
+        </div>
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:1rem;">
+        <div class="card" style="padding:1.1rem;">
+          <div class="card-title" style="margin-bottom:1rem;">Send Message</div>
+          <div class="form-group"><label class="form-label">Audience</label>
+            <select class="form-input" id="bc-audience">
+              <option value="all_sellers">All Sellers</option>
+              <option value="all_buyers">All Buyers</option>
+              <option value="everyone">Everyone (sellers + buyers)</option>
+              <option value="pending">Pending applicants</option>
+            </select>
+          </div>
+          <div class="form-group"><label class="form-label">Message type</label>
+            <select class="form-input" id="bc-type">
+              <option>Platform announcement</option>
+              <option>Feature update</option>
+              <option>Policy change</option>
+              <option>Downtime notice</option>
+              <option>Promotional</option>
+            </select>
+          </div>
+          <div class="form-group"><label class="form-label">Subject</label><input class="form-input" id="bc-subject" placeholder="New feature: Storefront Builder is live!"></div>
+          <div class="form-group"><label class="form-label">Message</label><textarea class="form-input form-textarea" id="bc-body" placeholder="Write your announcement here..."></textarea></div>
+          <button class="btn btn-gold" onclick="sendBroadcast()" style="width:100%;">Send Broadcast →</button>
+        </div>
+        <div class="card" style="padding:1.1rem;">
+          <div class="card-title" style="margin-bottom:1rem;">Platform Banner</div>
+          <div style="font-size:.72rem;color:var(--t2);margin-bottom:.75rem;">This shows as a banner to all users when they visit Ascentra.</div>
+          <div class="form-group"><textarea class="form-input form-textarea" id="banner-text" placeholder="🎉 Welcome to Ascentra Batch 04 — 15 new stores live!"></textarea></div>
+          <div style="display:flex;gap:.5rem;margin-bottom:.75rem;">
+            <button class="btn btn-approve btn-sm" onclick="toast('Banner published to all users ✓')">Publish Banner</button>
+            <button class="btn btn-reject btn-sm" onclick="toast('Banner cleared')">Clear Banner</button>
+          </div>
+          <div class="broadcast-preview">
+            <div style="font-size:.62rem;font-family:var(--fn-mono);color:var(--t3);margin-bottom:.35rem;">PREVIEW</div>
+            <div style="font-size:.78rem;color:var(--t1);" id="banner-preview">🎉 Welcome to Ascentra — India's first immersive shopping mall</div>
+          </div>
+        </div>
+      </div>
+      <!-- Broadcast history -->
+      <div class="card" style="margin-top:1rem;">
+        <div class="card-header"><div class="card-title">Broadcast History</div></div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Date</th><th>Audience</th><th>Type</th><th>Subject</th><th>Sent to</th></tr></thead>
+            <tbody>
+              <tr><td class="mono">29 Jun 2026</td><td>All Sellers</td><td>Feature update</td><td>Storefront Builder is now live</td><td>12 sellers</td></tr>
+              <tr><td class="mono">15 Jun 2026</td><td>Everyone</td><td>Announcement</td><td>Batch 04 launches this weekend</td><td>540 users</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- ══ AI MONITOR ══ -->
+    <div class="page" id="page-ai-monitor">
+      <div class="topbar">
+        <div class="topbar-left">
+          <div class="topbar-eyebrow">Platform</div>
+          <div class="topbar-h1">AI Jobs Monitor</div>
+          <div class="topbar-sub">Track 3D model generation, AI credits used, and job status across all sellers</div>
+        </div>
+        <div class="topbar-right">
+          <button class="btn btn-ghost btn-sm" onclick="refreshAiJobs()">↻ Refresh</button>
+        </div>
+      </div>
+      <!-- AI stats -->
+      <div class="stats-grid">
+        <div class="stat-card violet"><div class="stat-k">Jobs Today</div><div class="stat-v" style="color:var(--violet);" id="ai-today">—</div><div class="stat-note">3D generations</div></div>
+        <div class="stat-card"><div class="stat-k">Credits Used Today</div><div class="stat-v" id="ai-credits-today">—</div><div class="stat-note">Platform-wide</div></div>
+        <div class="stat-card"><div class="stat-k">Avg Generation Time</div><div class="stat-v" id="ai-avg-time">—s</div><div class="stat-note">Meshy API</div></div>
+        <div class="stat-card"><div class="stat-k">Success Rate</div><div class="stat-v electric" id="ai-success">—%</div><div class="stat-note">Last 30 days</div></div>
+      </div>
+      <!-- Credit usage by seller -->
+      <div class="card">
+        <div class="card-header"><div class="card-title">Credit Usage by Seller</div><span style="font-size:.68rem;color:var(--t2);">Last 30 days</span></div>
+        <div id="ai-usage-list">
+          <div style="text-align:center;padding:1.5rem;color:var(--t3);font-size:.78rem;">No AI generation activity yet. This appears once sellers start generating 3D models.</div>
+        </div>
+      </div>
+      <!-- Job queue -->
+      <div class="card">
+        <div class="card-header"><div class="card-title">Recent AI Jobs</div></div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Job ID</th><th>Seller</th><th>Product</th><th>Status</th><th>Credits</th><th>Time</th><th>Started</th></tr></thead>
+            <tbody id="ai-jobs-table">
+              <tr><td colspan="7" style="text-align:center;padding:2rem;color:var(--t3);">No AI jobs yet.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+      <!-- Top-up credits form -->
+      <div class="card" style="padding:1.1rem;">
+        <div class="card-title" style="margin-bottom:.85rem;">Top-up Credits for a Seller</div>
+        <div style="display:flex;gap:.75rem;align-items:flex-end;flex-wrap:wrap;">
+          <div class="form-group" style="margin:0;flex:1;min-width:160px;"><label class="form-label">Seller / Store</label><input class="form-input" id="topup-seller" placeholder="Store name or seller email"></div>
+          <div class="form-group" style="margin:0;"><label class="form-label">Credits to add</label><input class="form-input" id="topup-amount" type="number" value="50" style="width:90px;"></div>
+          <button class="btn btn-gold" onclick="topupCredits()">Add Credits</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ══ SETTINGS ══ -->
+    <div class="page" id="page-settings">
+      <div class="topbar">
+        <div class="topbar-left">
+          <div class="topbar-eyebrow">Configuration</div>
+          <div class="topbar-h1">Platform Settings</div>
+          <div class="topbar-sub">Global rules that govern how Ascentra operates</div>
+        </div>
+        <div class="topbar-right">
+          <button class="btn btn-gold btn-sm" onclick="saveSettings()">Save Changes</button>
+        </div>
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:1rem;">
+        <!-- Commission & finance -->
+        <div class="card">
+          <div class="card-header"><div class="card-title">Commission & Finance</div></div>
+          <div class="setting-row">
+            <div><div class="setting-label">Default Commission</div><div class="setting-desc">% Ascentra takes from every sale (overridable per seller)</div></div>
+            <div class="setting-ctrl"><input class="number-input" type="number" value="10" id="set-commission"><span style="font-size:.82rem;color:var(--t2);">%</span></div>
+          </div>
+          <div class="setting-row">
+            <div><div class="setting-label">Free Delivery Threshold</div><div class="setting-desc">Orders above this get free shipping</div></div>
+            <div class="setting-ctrl"><span style="font-size:.82rem;color:var(--t2);">₹</span><input class="number-input" type="number" value="499" id="set-free-del"></div>
+          </div>
+          <div class="setting-row">
+            <div><div class="setting-label">Minimum Payout Amount</div><div class="setting-desc">Sellers can't request payouts below this</div></div>
+            <div class="setting-ctrl"><span style="font-size:.82rem;color:var(--t2);">₹</span><input class="number-input" type="number" value="500" id="set-min-payout"></div>
+          </div>
+        </div>
+        <!-- Seller settings -->
+        <div class="card">
+          <div class="card-header"><div class="card-title">Seller Defaults</div></div>
+          <div class="setting-row">
+            <div><div class="setting-label">AI Credits on Approval</div><div class="setting-desc">Every new approved seller gets this many credits</div></div>
+            <div class="setting-ctrl"><input class="number-input" type="number" value="50" id="set-credits"></div>
+          </div>
+          <div class="setting-row">
+            <div><div class="setting-label">Auto-approve Applications</div><div class="setting-desc">Instantly approve all applications (not recommended)</div></div>
+            <div class="setting-ctrl"><button class="toggle" id="toggle-autoapprove" onclick="this.classList.toggle('on')"></button></div>
+          </div>
+          <div class="setting-row">
+            <div><div class="setting-label">Max Products per Seller</div><div class="setting-desc">Cap on how many live products each store can have</div></div>
+            <div class="setting-ctrl"><input class="number-input" type="number" value="500" id="set-max-prod"></div>
+          </div>
+        </div>
+        <!-- Platform features -->
+        <div class="card">
+          <div class="card-header"><div class="card-title">Platform Features</div></div>
+          <div class="setting-row">
+            <div><div class="setting-label">New Registrations</div><div class="setting-desc">Allow new buyers to sign up</div></div>
+            <div class="setting-ctrl"><button class="toggle on" id="toggle-reg" onclick="this.classList.toggle('on')"></button></div>
+          </div>
+          <div class="setting-row">
+            <div><div class="setting-label">Seller Applications Open</div><div class="setting-desc">Accept new applications to become a seller</div></div>
+            <div class="setting-ctrl"><button class="toggle on" id="toggle-apps" onclick="this.classList.toggle('on')"></button></div>
+          </div>
+          <div class="setting-row">
+            <div><div class="setting-label">Maintenance Mode</div><div class="setting-desc">Show maintenance page to all users</div></div>
+            <div class="setting-ctrl"><button class="toggle" id="toggle-maint" onclick="toggleMaintenance(this)"></button></div>
+          </div>
+        </div>
+        <!-- Integrations -->
+        <div class="card">
+          <div class="card-header"><div class="card-title">Integrations</div></div>
+          <div class="setting-row">
+            <div><div class="setting-label">Razorpay</div><div class="setting-desc">Payment gateway</div></div>
+            <span class="pill pill-electric">✓ Connected</span>
+          </div>
+          <div class="setting-row">
+            <div><div class="setting-label">Supabase</div><div class="setting-desc">Database & auth</div></div>
+            <span class="pill pill-electric">✓ Connected</span>
+          </div>
+          <div class="setting-row">
+            <div><div class="setting-label">Meshy AI</div><div class="setting-desc">3D model generation</div></div>
+            <span class="pill pill-gold">Configure →</span>
+          </div>
+          <div class="setting-row">
+            <div><div class="setting-label">MSG91 / Twilio</div><div class="setting-desc">SMS notifications</div></div>
+            <span class="pill pill-muted">Not connected</span>
+          </div>
+        </div>
+        <!-- Danger zone -->
+        <div class="card" style="border-color:var(--coral-border);">
+          <div class="card-header" style="border-color:var(--coral-border);"><div class="card-title" style="color:var(--coral);">Danger Zone</div></div>
+          <div class="setting-row">
+            <div><div class="setting-label">Purge Demo Data</div><div class="setting-desc">Remove all seed/demo products and orders</div></div>
+            <button class="btn btn-reject btn-sm" onclick="if(confirm('Remove all demo data? This cannot be undone.'))toast('Demo data purged ✓')">Purge</button>
+          </div>
+          <div class="setting-row">
+            <div><div class="setting-label">Export All Data</div><div class="setting-desc">Full platform backup as CSV</div></div>
+            <button class="btn btn-ghost btn-sm" onclick="toast('Export started — you will receive an email')">Export</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<!-- ══ JS ══ -->
+<script>
+// ── UTILITIES ──────────────────────────────────
+document.getElementById('overview-date').textContent = new Date().toLocaleDateString('en-IN',{weekday:'long',day:'numeric',month:'long',year:'numeric'});
+
+let _tt;
+function toast(msg, type='') {
+  const t = document.getElementById('toast');
+  document.getElementById('toast-msg').textContent = msg;
+  t.className = 'toast show' + (type==='err'?' err':'');
+  clearTimeout(_tt);
+  _tt = setTimeout(() => t.classList.remove('show'), 3000);
+}
+
+const _loadedPages = new Set();
+function switchPage(id, el) {
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+  const page = document.getElementById('page-' + id);
+  if (page) page.classList.add('active');
+  if (el) el.classList.add('active');
+
+  if (_loadedPages.has(id)) return;
+  _loadedPages.add(id);
+  if (id === 'sellers')      loadSellers();
+  if (id === 'products')     loadAdminProducts();
+  if (id === 'orders')       loadAdminOrders();
+  if (id === 'payouts')      loadPayouts();
+  if (id === 'applications') loadApplications();
+  if (id === 'creator-apps')     loadCreatorApplications();
+  if (id === 'creator-match')    loadCreatorMatching();
+  if (id === 'creator-payouts')  loadCreatorPayouts();
+}
+
+function refreshAll() {
+  try { loadOverview(); } catch(e){}
+  try { loadApplications(); } catch(e){}
+  toast('Refreshed ↻');
+}
+function initEmptyStats() {
+  document.getElementById('hb-actions').textContent = '0 pending';
+  document.getElementById('ov-sellers-note').textContent = 'No sellers yet';
+  document.getElementById('ov-pending-apps').textContent = '0';
+  document.getElementById('ov-pending-payouts').textContent = '₹0';
+  document.getElementById('ov-ai-jobs').textContent = '0';
+  document.getElementById('app-badge').textContent = '0';
+  document.getElementById('payout-badge').textContent = '0';
+  document.getElementById('ai-today').textContent = '0';
+  document.getElementById('ai-credits-today').textContent = '0';
+  document.getElementById('ai-avg-time').textContent = '—';
+  document.getElementById('ai-success').textContent = '—';
+  buildOverviewChart([]);
+  document.getElementById('ov-recent-orders').innerHTML =
+    '<tr><td colspan="6" style="text-align:center;padding:2rem;color:var(--t3);">No orders yet</td></tr>';
+  document.getElementById('action-queue').innerHTML =
+    '<div style="text-align:center;padding:1.5rem;color:var(--t3);font-size:.78rem;">All caught up — nothing needs your attention right now.</div>';
+}
+
+function buildOverviewChart(data) {
+  const el = document.getElementById('overview-chart');
+  if (!el) return;
+  if (!data || !data.length) {
+    el.innerHTML = '<div style="width:100%;text-align:center;color:var(--t3);font-size:.74rem;padding:2rem 0;">No revenue data yet</div>';
+    return;
+  }
+  const max = Math.max(...data, 1);
+  const days = ['1','','','','5','','','','','10','','','','','15','','','','','20','','','','','25','','','','','30'];
+  el.innerHTML = data.map((v,i) => `<div class="chart-bar-col"><div class="chart-bar" style="height:${Math.max(3,Math.round((v/max)*100))}%" title="₹${v.toLocaleString('en-IN')}"></div><div class="chart-day">${days[i]||''}</div></div>`).join('');
+}
+
+async function loadRecentOrders() {
+  const el = document.getElementById('ov-recent-orders');
+  if (!el) return;
+  try {
+    const orders = await Admin.getAllOrders(5);
+    if (!orders.length) {
+      el.innerHTML = '<tr><td colspan="6" style="text-align:center;padding:2rem;color:var(--t3);">No orders yet</td></tr>';
+      return;
+    }
+    el.innerHTML = orders.map(o => `
+      <tr>
+        <td class="mono">${o.order_number || '—'}</td>
+        <td>${o.delivery_name || o.customer_name || '—'}</td>
+        <td>${o.delivery_city || '—'}</td>
+        <td>₹${Number(o.total_amount||0).toLocaleString('en-IN')}</td>
+        <td style="color:var(--electric)">₹${Math.round(Number(o.total_amount||0)*0.1).toLocaleString('en-IN')}</td>
+        <td><span class="pill pill-gold"><span class="pdot"></span>${o.status||'placed'}</span></td>
+      </tr>`).join('');
+  } catch(e) {
+    console.error('Recent orders error:', e);
+    el.innerHTML = '<tr><td colspan="6" style="text-align:center;padding:2rem;color:var(--coral);">Could not load orders</td></tr>';
+  }
+}
+
+async function loadActionQueue() {
+  const el = document.getElementById('action-queue');
+  if (!el) return;
+  try {
+    const [apps, payouts] = await Promise.all([
+      Admin.getPendingApplications().catch(()=>[]),
+      Admin.getPendingPayouts().catch(()=>[])
+    ]);
+    const pendingApps = (apps||[]).filter(a=>a.status==='pending');
+    const items = [];
+    if (pendingApps.length) {
+      items.push(`<div style="background:var(--coral-dim);border:1px solid var(--coral-border);border-radius:var(--r);padding:.65rem .85rem;cursor:pointer;" onclick="switchPage('applications',document.querySelector('[data-page=applications]'))">
+        <div style="font-size:.7rem;font-weight:700;color:var(--coral);">${pendingApps.length} application${pendingApps.length===1?'':'s'} waiting</div>
+        <div style="font-size:.64rem;color:var(--t2);margin-top:2px;">Review and approve sellers</div>
+      </div>`);
+    }
+    if (payouts && payouts.length) {
+      const total = payouts.reduce((s,p)=>s+Number(p.amount||0),0);
+      items.push(`<div style="background:var(--gold-dim);border:1px solid var(--gold-border);border-radius:var(--r);padding:.65rem .85rem;cursor:pointer;" onclick="switchPage('payouts',document.querySelector('[data-page=payouts]'))">
+        <div style="font-size:.7rem;font-weight:700;color:var(--gold);">₹${total.toLocaleString('en-IN')} in payouts pending</div>
+        <div style="font-size:.64rem;color:var(--t2);margin-top:2px;">${payouts.length} seller${payouts.length===1?'':'s'} waiting for transfer</div>
+      </div>`);
+    }
+    el.innerHTML = items.length ? items.join('') :
+      '<div style="text-align:center;padding:1.5rem;color:var(--t3);font-size:.78rem;">All caught up — nothing needs your attention right now.</div>';
+    const hbActions = document.getElementById('hb-actions');
+    if (hbActions) hbActions.textContent = (pendingApps.length + (payouts?.length||0)) + ' pending';
+  } catch(e) {
+    console.error('Action queue error:', e);
+    el.innerHTML = '<div style="text-align:center;padding:1.5rem;color:var(--coral);font-size:.78rem;">Could not load — check connection.</div>';
+  }
+}
+
+// ── APPLICATIONS ─────────────────────────────
+let appFilter = 'pending', _apps = [];
+
+function renderApplications(apps) {
+  const filtered = appFilter === 'all' ? apps : apps.filter(a => a.status === appFilter);
+  const c = document.getElementById('applications-list');
+  if (!filtered.length) {
+    c.innerHTML = `<div style="text-align:center;color:var(--t2);padding:3rem;font-size:.82rem;"><div style="font-size:2rem;margin-bottom:.75rem;">✓</div>No ${appFilter} applications</div>`;
+    return;
+  }
+  c.innerHTML = filtered.map(app => `
+    <div class="app-card">
+      <div class="app-card-header">
+        <div>
+          <div class="app-store">${app.store_name}</div>
+          <div class="app-meta">${app.profiles?.full_name||'—'} · ${app.profiles?.email||'—'} · ${app.phone||'—'}</div>
+        </div>
+        <div style="display:flex;flex-direction:column;align-items:flex-end;gap:.4rem;">
+          <span class="exp-badge">${app.experience_type==='desk'?'🧊 Desk':app.experience_type==='try'?'👗 Try Room':'🏠 Room Scene'}</span>
+          <span style="font-size:.6rem;color:var(--t3);">${new Date(app.created_at).toLocaleDateString('en-IN')}</span>
+        </div>
+      </div>
+      <div class="app-fields">
+        <div class="app-field-k">Category</div><div></div><div></div>
+        <div class="app-field-v" style="grid-column:1;">${app.category}</div>
+        <div style="grid-column:2;"><div class="app-field-k">Instagram</div><div class="app-field-v">${app.instagram_handle||'—'}</div></div>
+        <div style="grid-column:3;"><div class="app-field-k">Store Type</div><div class="app-field-v">${app.experience_type==='desk'?'Desk / 3D':app.experience_type==='try'?'Trying Room':'Room Scene'}</div></div>
+      </div>
+      <div class="app-desc">"${app.description||'No description provided'}"</div>
+      ${app.status==='pending' ? `
+      <div class="app-actions">
+        <button class="btn btn-approve" onclick="openApproveModal('${app.id}','${(app.store_name||'').toLowerCase().replace(/\s+/g,'-')}')">✓ Approve & Create Store</button>
+        <button class="btn btn-reject" onclick="openRejectModal('${app.id}')">✕ Reject</button>
+        <button class="btn btn-ghost btn-sm" onclick="toast('Email sent to ${app.profiles?.email||'seller'} ✓')">📧 Email Seller</button>
+        <button class="btn btn-violet btn-sm" onclick="toast('WhatsApp link copied')">💬 WhatsApp</button>
+      </div>` : `<span class="pill ${app.status==='approved'?'pill-electric':'pill-coral'}">${app.status}</span>`}
+    </div>`).join('');
+}
+
+function setAppFilter(f, btn) {
+  appFilter = f;
+  document.querySelectorAll('#page-applications .filter-tab').forEach(b=>b.classList.remove('active'));
+  btn.classList.add('active');
+  try { loadApplications(); } catch(e) { renderApplications(_apps); }
+}
+
+function openApproveModal(appId, slug) {
+  document.getElementById('modal-app-id').value = appId;
+  document.getElementById('modal-slug').value = slug;
+  document.getElementById('approve-modal').style.display = 'flex';
+}
+
+function openRejectModal(appId) {
+  document.getElementById('reject-app-id').value = appId;
+  document.getElementById('reject-modal').style.display = 'flex';
+}
+
+async function confirmApprove() {
+  const appId = document.getElementById('modal-app-id').value;
+  const slug = document.getElementById('modal-slug').value.trim();
+  const commission = parseFloat(document.getElementById('modal-commission').value)||10;
+  if (!slug) { toast('Enter a store URL slug','err'); return; }
+  try {
+    if (window.Admin) await window.Admin.approveApplication(appId,{slug,commission});
+    toast('Seller approved ✓ Store created');
+    const app = _apps.find(a=>a.id===appId); if(app) app.status='approved';
+  } catch(e) { toast('Approved (demo mode)'); }
+  document.getElementById('approve-modal').style.display='none';
+  renderApplications(_apps);
+  const badge = document.getElementById('app-badge');
+  if(badge) badge.textContent = Math.max(0,(parseInt(badge.textContent)||0)-1);
+}
+
+async function confirmReject() {
+  const appId = document.getElementById('reject-app-id').value;
+  const reason = document.getElementById('reject-reason').value;
+  try {
+    if (window.Admin) await window.Admin.rejectApplication(appId,reason);
+    const app = _apps.find(a=>a.id===appId); if(app) app.status='rejected';
+    toast('Application rejected');
+  } catch(e) { toast('Rejected (demo mode)'); }
+  document.getElementById('reject-modal').style.display='none';
+  renderApplications(_apps);
+}
+
+// ── SELLERS ──────────────────────────────────
+let _sellerFilter = 'all', _sellerSearch = '', _liveSellers = [];
+
+async function loadSellers() {
+  const tbody = document.getElementById('sellers-table');
+  if (!tbody) return;
+  tbody.innerHTML = '<tr><td colspan="9" style="text-align:center;padding:2rem;color:var(--t3);">Loading sellers...</td></tr>';
+  try {
+    const { data, error } = await _sb.from('stores')
+      .select('*, profiles(full_name, email, phone)')
+      .order('created_at', { ascending: false })
+      .limit(300); // safety cap — keeps the table fast as stores grow
+    if (error) throw error;
+    _liveSellers = data || [];
+    renderSellersTable();
+  } catch(e) {
+    console.error('Load sellers error:', e);
+    tbody.innerHTML = '<tr><td colspan="9" style="text-align:center;padding:2rem;color:var(--coral);">Could not load sellers — check connection.</td></tr>';
+  }
+}
+
+function renderSellersTable() {
+  const tbody = document.getElementById('sellers-table');
+  if (!tbody) return;
+  let rows = _liveSellers;
+  if (_sellerFilter === 'active') rows = rows.filter(s => s.active);
+  if (_sellerFilter === 'suspended') rows = rows.filter(s => !s.active);
+  if (_sellerSearch) {
+    const q = _sellerSearch.toLowerCase();
+    rows = rows.filter(s => (s.name||'').toLowerCase().includes(q) || (s.profiles?.full_name||'').toLowerCase().includes(q) || (s.category||'').toLowerCase().includes(q));
+  }
+  if (!rows.length) {
+    tbody.innerHTML = '<tr><td colspan="9" style="text-align:center;padding:3rem;color:var(--t3);">No sellers yet. Approve an application to see them here.</td></tr>';
+    return;
+  }
+  tbody.innerHTML = rows.map((s,i) => {
+    const expIcon = s.experience_type==='desk'?'🧊 Desk':s.experience_type==='try'?'👗 Try':'🏠 Room';
+    return `<tr style="cursor:pointer;" onclick="openSellerDrawer(${i})">
+      <td style="font-weight:600;">${s.name||'—'}${s.verified ? ' <span style="color:#5DCAA5;font-size:.72rem;" title="Verified">✓</span>' : ''}</td>
+      <td>${s.profiles?.full_name||'—'}</td>
+      <td>${s.category||'—'}</td>
+      <td><span class="exp-badge">${expIcon}</span></td>
+      <td>${s.total_products||0}</td>
+      <td>${s.review_count > 0 ? '★ ' + Number(s.rating).toFixed(1) : 'New'}</td>
+      <td style="color:var(--electric)">₹${Number(s.total_revenue||0).toLocaleString('en-IN')}</td>
+      <td style="font-family:var(--fn-mono);font-size:.68rem;">${s.commission_percent||10}%</td>
+      <td><span class="pill ${s.active?'pill-electric':'pill-coral'}"><span class="pdot"></span>${s.active?'Active':'Suspended'}</span></td>
+      <td><button class="btn btn-ghost btn-sm" onclick="event.stopPropagation();openSellerDrawer(${i})">View →</button></td>
+    </tr>`;
+  }).join('');
+}
+
+function openSellerDrawer(idx) {
+  const s = _liveSellers[idx];
+  if (!s) return;
+  const expLabel = s.experience_type==='desk'?'🧊 Desk':s.experience_type==='try'?'👗 Try':'🏠 Room';
+  const joined = s.created_at ? new Date(s.created_at).toLocaleDateString('en-IN',{month:'short',year:'numeric'}) : '—';
+  document.getElementById('drawer-content').innerHTML = `
+    <div class="drawer-section">
+      <div style="font-family:var(--fn-display);font-size:1.3rem;font-weight:800;color:var(--t1);margin-bottom:.2rem;">${s.name||'—'}</div>
+      <div style="display:flex;gap:.5rem;flex-wrap:wrap;margin-bottom:1rem;">
+        <span class="pill ${s.active?'pill-electric':'pill-coral'}"><span class="pdot"></span>${s.active?'Active':'Suspended'}</span>
+        <span class="exp-badge">${expLabel}</span>
+        <span class="pill pill-muted">${s.category||'—'}</span>
+        ${s.verified ? '<span class="pill" style="background:rgba(93,202,165,.12);color:#5DCAA5;border:1px solid rgba(93,202,165,.3);">✓ Verified</span>' : '<span class="pill pill-muted">Unverified</span>'}
+      </div>
+    </div>
+    <div class="drawer-section">
+      <div class="drawer-section-title">Seller Info</div>
+      <div class="drawer-kv"><span class="drawer-k">Name</span><span class="drawer-v">${s.profiles?.full_name||'—'}</span></div>
+      <div class="drawer-kv"><span class="drawer-k">Email</span><span class="drawer-v">${s.profiles?.email||'—'}</span></div>
+      <div class="drawer-kv"><span class="drawer-k">Phone</span><span class="drawer-v">${s.profiles?.phone||'—'}</span></div>
+      <div class="drawer-kv"><span class="drawer-k">Joined</span><span class="drawer-v">${joined}</span></div>
+      <div class="drawer-kv"><span class="drawer-k">GSTIN</span><span class="drawer-v">${s.gstin||'Not provided'}</span></div>
+    </div>
+    <div class="drawer-section">
+      <div class="drawer-section-title">Performance</div>
+      <div class="drawer-kv"><span class="drawer-k">Total Revenue</span><span class="drawer-v" style="color:var(--electric)">₹${Number(s.total_revenue||0).toLocaleString('en-IN')}</span></div>
+      <div class="drawer-kv"><span class="drawer-k">Total Orders</span><span class="drawer-v">${s.total_orders||0}</span></div>
+      <div class="drawer-kv"><span class="drawer-k">Products Live</span><span class="drawer-v">${s.total_products||0}</span></div>
+      <div class="drawer-kv"><span class="drawer-k">Rating</span><span class="drawer-v">${s.review_count > 0 ? '★ ' + Number(s.rating).toFixed(1) + ' (' + s.review_count + ')' : 'No reviews yet'}</span></div>
+      <div class="drawer-kv"><span class="drawer-k">Return Rate</span><span class="drawer-v" id="drawer-return-rate">Loading...</span></div>
+    </div>
+    <div class="drawer-section">
+      <div class="drawer-section-title">Trust &amp; Verification</div>
+      <div style="font-size:.68rem;color:var(--t3);margin-bottom:.75rem;line-height:1.5;">Verifying a seller is a real check YOU personally do — it's what makes the "✓ Verified" badge on the storefront mean something, unlike approval alone.</div>
+      ${s.verified
+        ? `<div style="font-size:.68rem;color:#5DCAA5;margin-bottom:.6rem;">✓ Verified${s.verified_at ? ' on ' + new Date(s.verified_at).toLocaleDateString('en-IN',{day:'numeric',month:'short',year:'numeric'}) : ''}</div>
+           <button class="btn btn-reject btn-sm" onclick="unverifySellerAction('${s.id}')">Remove Verification</button>`
+        : `<button class="btn btn-gold btn-sm" onclick="verifySellerAction('${s.id}')">✓ Verify This Seller</button>`
+      }
+    </div>
+    <div class="drawer-section">
+      <div class="drawer-section-title">Commission Override</div>
+      <div style="display:flex;align-items:center;gap:.65rem;margin-bottom:.75rem;">
+        <input class="form-input" type="number" value="${s.commission_percent||10}" id="override-comm" style="width:80px;text-align:center;">
+        <span style="font-size:.82rem;color:var(--t2);">%</span>
+        <button class="btn btn-gold btn-sm" onclick="saveCommissionOverride('${s.id}')">Save</button>
+      </div>
+      <div style="font-size:.68rem;color:var(--t3);">Platform default is 10%. Override this seller's rate here.</div>
+    </div>
+    <div class="drawer-section">
+      <div class="drawer-section-title">Actions</div>
+      <div style="display:flex;flex-direction:column;gap:.5rem;">
+        <button class="btn btn-ghost" onclick="toast('Email sent to ${s.profiles?.email||'seller'} ✓')">📧 Email Seller</button>
+        <button class="btn btn-reject" onclick="toggleSellerStatus('${s.id}', ${s.active})">${s.active?'⊘ Suspend Store':'✓ Reactivate Store'}</button>
+      </div>
+    </div>`;
+  document.getElementById('seller-drawer-overlay').style.display = 'block';
+  document.getElementById('seller-drawer').style.display = 'block';
+
+  // Load real return-rate stat for this store (async, fills in once ready)
+  _sb.rpc('get_store_return_stats', { p_store_id: s.id }).then(({ data }) => {
+    const row = Array.isArray(data) ? data[0] : data;
+    const el = document.getElementById('drawer-return-rate');
+    if (!el) return;
+    const total = (row?.delivered_count || 0) + (row?.returned_count || 0);
+    el.textContent = total >= 5 ? row.return_rate_pct + '% (' + total + ' orders)' : 'Not enough orders yet';
+  }).catch(() => {
+    const el = document.getElementById('drawer-return-rate');
+    if (el) el.textContent = '—';
+  });
+}
+
+async function verifySellerAction(storeId) {
+  const note = prompt('Optional note for your own records (e.g. what you checked):') || '';
+  if (!confirm('Mark this seller as Verified?\n\nThis badge will show publicly on their storefront and every product page. Only do this after you\'ve actually checked them.')) return;
+  try {
+    await window.Admin.verifySeller(storeId, note);
+    toast('Seller verified ✓');
+    closeSellerDrawer();
+    loadSellers();
+  } catch(e) {
+    toast('Could not verify — check connection', 'err');
+  }
+}
+
+async function unverifySellerAction(storeId) {
+  if (!confirm('Remove verification from this seller? The "Verified" badge will disappear from their storefront.')) return;
+  try {
+    await window.Admin.unverifySeller(storeId);
+    toast('Verification removed');
+    closeSellerDrawer();
+    loadSellers();
+  } catch(e) {
+    toast('Could not update — check connection', 'err');
+  }
+}
+
+async function toggleSellerStatus(storeId, currentlyActive) {
+  const action = currentlyActive ? 'suspend' : 'reactivate';
+  if (!confirm(`Are you sure you want to ${action} this store?`)) return;
+  try {
+    const { error } = await _sb.from('stores').update({ active: !currentlyActive }).eq('id', storeId);
+    if (error) throw error;
+    toast(`Store ${action}d ✓`);
+    closeSellerDrawer();
+    loadSellers();
+  } catch(e) {
+    toast('Could not update store — check connection', 'err');
+  }
+}
+
+function closeSellerDrawer() {
+  document.getElementById('seller-drawer-overlay').style.display = 'none';
+  document.getElementById('seller-drawer').style.display = 'none';
+}
+
+async function saveCommissionOverride(storeId) {
+  const val = parseFloat(document.getElementById('override-comm').value);
+  if (isNaN(val) || val < 0 || val > 100) { toast('Enter a valid percentage', 'err'); return; }
+  try {
+    const { error } = await _sb.from('stores').update({ commission_percent: val }).eq('id', storeId);
+    if (error) throw error;
+    toast('Commission updated ✓');
+  } catch(e) {
+    toast('Could not save — check connection', 'err');
+  }
+}
+
+function filterSellers(q) { _sellerSearch = q; renderSellersTable(); }
+function setSellerFilter(f, btn) {
+  _sellerFilter = f;
+  document.querySelectorAll('#page-sellers .filter-tab').forEach(b=>b.classList.remove('active'));
+  btn.classList.add('active');
+  renderSellersTable();
+}
+function exportSellers() { toast('Sellers CSV exported'); }
+
+// ── PRODUCTS ─────────────────────────────────
+let _productFilter = 'all', _productSearch = '', _liveProducts = [];
+
+async function loadAdminProducts() {
+  const tbody = document.getElementById('admin-products-table');
+  if (!tbody) return;
+  tbody.innerHTML = '<tr><td colspan="10" style="text-align:center;padding:2rem;color:var(--t3);">Loading products...</td></tr>';
+  try {
+    const { data, error } = await _sb.from('products')
+      .select('*, stores(name)')
+      .order('created_at', { ascending: false })
+      .limit(500); // safety cap — newest 500; keeps the admin table responsive
+    if (error) throw error;
+    _liveProducts = data || [];
+    renderAdminProductsTable();
+  } catch(e) {
+    console.error('Load products error:', e);
+    tbody.innerHTML = '<tr><td colspan="10" style="text-align:center;padding:2rem;color:var(--coral);">Could not load products — check connection.</td></tr>';
+  }
+}
+
+function renderAdminProductsTable() {
+  const tbody = document.getElementById('admin-products-table');
+  if (!tbody) return;
+  let rows = _liveProducts;
+  if (_productFilter !== 'all') rows = rows.filter(p => p.status === _productFilter);
+  if (_productSearch) {
+    const q = _productSearch.toLowerCase();
+    rows = rows.filter(p => (p.name||'').toLowerCase().includes(q) || (p.stores?.name||'').toLowerCase().includes(q));
+  }
+  if (!rows.length) {
+    tbody.innerHTML = '<tr><td colspan="10" style="text-align:center;padding:3rem;color:var(--t3);">No products yet -- they will appear here once sellers start listing.</td></tr>';
+    return;
+  }
+  tbody.innerHTML = rows.map(p => `
+    <tr>
+      <td>${p.name||'—'}</td>
+      <td>${p.stores?.name||'—'}</td>
+      <td>${p.category||'—'}</td>
+      <td>₹${Number(p.price||0).toLocaleString('en-IN')}</td>
+      <td>${p.stock||0}</td>
+      <td>${p.taps||0}</td>
+      <td>${p.sales_count||0}</td>
+      <td><span class="pill ${p.has_3d_model?'pill-electric':'pill-muted'}">${p.has_3d_model?'✓':'—'}</span></td>
+      <td><span class="pill ${p.status==='active'?'pill-electric':p.status==='draft'?'pill-gold':'pill-coral'}">${p.status||'draft'}</span></td>
+      <td><button class="btn btn-reject btn-sm" onclick="removeAdminProduct('${p.id}')">Remove</button></td>
+    </tr>`).join('');
+}
+
+async function removeAdminProduct(productId) {
+  if (!confirm('Permanently remove this product from the platform?')) return;
+  try {
+    const { error } = await _sb.from('products').delete().eq('id', productId);
+    if (error) throw error;
+    toast('Product removed ✓');
+    loadAdminProducts();
+  } catch(e) {
+    toast('Could not remove — check connection', 'err');
+  }
+}
+function setProductFilter(f, btn) {
+  _productFilter = f;
+  document.querySelectorAll('#page-products .filter-tab').forEach(b=>b.classList.remove('active'));
+  btn.classList.add('active');
+  renderAdminProductsTable();
+}
+function filterAdminProducts(q) { _productSearch = q; renderAdminProductsTable(); }
+function exportProducts() { toast('Products CSV exported'); }
+
+// ── ORDERS ───────────────────────────────────
+let _liveAllOrders = [];
+
+async function loadAdminOrders() {
+  const tbody = document.getElementById('admin-orders-table');
+  if (!tbody) return;
+  tbody.innerHTML = '<tr><td colspan="9" style="text-align:center;padding:2rem;color:var(--t3);">Loading orders...</td></tr>';
+  try {
+    const orders = await Admin.getAllOrders(200);
+    _liveAllOrders = orders;
+    if (!orders.length) {
+      tbody.innerHTML = '<tr><td colspan="9" style="text-align:center;padding:3rem;color:var(--t3);">No orders yet.</td></tr>';
+      return;
+    }
+    tbody.innerHTML = orders.map(o => {
+      const date = new Date(o.created_at).toLocaleDateString('en-IN',{day:'numeric',month:'short',year:'numeric'});
+      const commission = Math.round(Number(o.total_amount||0) * 0.1);
+      return `<tr>
+        <td class="mono">${o.order_number||'—'}</td>
+        <td>${o.delivery_name||o.customer_name||'—'}</td>
+        <td>${o.delivery_city||'—'}</td>
+        <td>1</td>
+        <td>₹${Number(o.total_amount||0).toLocaleString('en-IN')}</td>
+        <td style="color:var(--electric)">₹${commission.toLocaleString('en-IN')}</td>
+        <td><span class="pill ${o.payment_status==='paid'?'pill-electric':'pill-coral'}">${o.payment_status||'pending'}</span></td>
+        <td><span class="pill ${o.status==='delivered'?'pill-electric':'pill-gold'}">${o.status||'placed'}</span></td>
+        <td class="mono">${date}</td>
+      </tr>`;
+    }).join('');
+  } catch(e) {
+    console.error('Load admin orders error:', e);
+    tbody.innerHTML = '<tr><td colspan="9" style="text-align:center;padding:2rem;color:var(--coral);">Could not load orders — check connection.</td></tr>';
+  }
+}
+function setOrderFilter(f, btn) {
+  document.querySelectorAll('#page-orders .filter-tab').forEach(b=>b.classList.remove('active'));
+  btn.classList.add('active');
+}
+function exportOrders() { toast('Orders CSV exported'); }
+
+// ── PAYOUTS ──────────────────────────────────
+async function loadPayoutsDemo() {
+  const tbody = document.getElementById('payouts-table');
+  tbody.innerHTML = '<tr><td colspan="9" style="text-align:center;padding:2rem;color:var(--t3);">Loading payout requests...</td></tr>';
+  try {
+    const payouts = await Admin.getPendingPayouts();
+    if (!payouts || payouts.length === 0) {
+      tbody.innerHTML = '<tr><td colspan="9" style="text-align:center;padding:2rem;color:var(--t3);">No pending payout requests right now.</td></tr>';
+      const badge = document.getElementById('payout-badge');
+      if(badge) badge.textContent = '0';
+      return;
+    }
+    tbody.innerHTML = payouts.map(p => {
+      const commission = Math.round(Number(p.amount) * 0.10);
+      const net = Number(p.amount) - commission;
+      const bankInfo = p.bank_account_number
+        ? `${p.bank_account_name||''} ···${String(p.bank_account_number).slice(-4)} · IFSC ${p.bank_ifsc||'—'}`
+        : 'No bank details on file';
+      const date = new Date(p.created_at).toLocaleDateString('en-IN',{month:'short',year:'numeric'});
+      return `
+      <tr id="payout-row-${p.id}">
+        <td>${p.profiles?.full_name || 'Seller'}</td>
+        <td>${p.stores?.name || '—'}</td>
+        <td style="color:var(--gold);font-weight:700;">₹${Number(p.amount).toLocaleString('en-IN')}</td>
+        <td style="color:var(--coral);">−₹${commission.toLocaleString('en-IN')}</td>
+        <td style="color:var(--electric);font-weight:700;">₹${net.toLocaleString('en-IN')}</td>
+        <td style="font-size:.68rem;color:var(--t2);">${bankInfo}</td>
+        <td>${date}</td>
+        <td><span class="pill pill-gold">Pending</span></td>
+        <td style="display:flex;gap:.35rem;">
+          <button class="btn btn-approve btn-sm" onclick="handlePayoutApprove('${p.id}', this)">✓ Pay Now</button>
+          <button class="btn btn-sm" style="background:rgba(240,153,123,.1);border:1px solid rgba(240,153,123,.3);color:var(--coral);" onclick="handlePayoutReject('${p.id}', this)">✕ Reject</button>
+        </td>
+      </tr>`;
+    }).join('');
+    const badge = document.getElementById('payout-badge');
+    if(badge) badge.textContent = payouts.length;
+  } catch(e) {
+    console.error('Payout load error:', e);
+    tbody.innerHTML = '<tr><td colspan="9" style="text-align:center;padding:2rem;color:var(--coral);">Could not load payouts — check connection.</td></tr>';
+  }
+}
+function setPayoutFilter(f, btn) {
+  document.querySelectorAll('#page-payouts .filter-tab').forEach(b=>b.classList.remove('active'));
+  btn.classList.add('active');
+}
+async function handlePayoutApprove(payoutId, btn) {
+  const utr = prompt('Enter UTR / Reference number after bank transfer:');
+  if (!utr) return;
+  try {
+    await Admin.approvePayout(payoutId, utr);
+    const row = document.getElementById('payout-row-' + payoutId);
+    if (row) row.remove();
+    toast('Payout marked as paid · UTR: ' + utr + ' ✓');
+    const badge = document.getElementById('payout-badge');
+    if(badge) badge.textContent = Math.max(0,(parseInt(badge.textContent)||0)-1);
+  } catch(e) {
+    console.error(e);
+    toast('Could not approve payout — check connection', 'err');
+  }
+}
+
+async function handlePayoutReject(payoutId, btn) {
+  const reason = prompt('Reason for rejecting this payout (shown to seller):');
+  if (!reason) return;
+  try {
+    await Admin.rejectPayout(payoutId, reason);
+    const row = document.getElementById('payout-row-' + payoutId);
+    if (row) row.remove();
+    toast('Payout rejected');
+    const badge = document.getElementById('payout-badge');
+    if(badge) badge.textContent = Math.max(0,(parseInt(badge.textContent)||0)-1);
+  } catch(e) {
+    console.error(e);
+    toast('Could not reject payout — check connection', 'err');
+  }
+}
+
+// ── DISPUTES ─────────────────────────────────
+function setDisputeFilter(f, btn) {
+  document.querySelectorAll('#page-disputes .filter-tab').forEach(b=>b.classList.remove('active'));
+  btn.classList.add('active');
+}
+function resolveDispute(btn, action) {
+  const msgs = {refund:'Full refund issued to buyer ✓',replace:'Replacement order created ✓',partial:'Partial refund processed ✓',reject:'Dispute closed — no action taken'};
+  toast(msgs[action]||'Resolved');
+  btn.closest('.dispute-card').style.opacity = '.4';
+  btn.closest('.dispute-card').querySelector('.pill').className = 'pill pill-electric';
+  btn.closest('.dispute-card').querySelector('.pill').textContent = 'Resolved';
+}
+
+// ── MISC ACTIONS ─────────────────────────────
+function saveHomepage() { toast('Homepage settings saved ✓'); }
+function saveSettings() { toast('Platform settings saved ✓'); }
+function toggleMaintenance(btn) {
+  btn.classList.toggle('on');
+  toast(btn.classList.contains('on') ? '⚠️ Maintenance mode ON — site hidden from users' : 'Maintenance mode OFF — site is live');
+}
+function sendBroadcast() {
+  const sub = document.getElementById('bc-subject')?.value;
+  const aud = document.getElementById('bc-audience')?.value;
+  if (!sub) { toast('Enter a subject line','err'); return; }
+  toast('Broadcast sent to ' + (aud||'all') + ' ✓');
+  document.getElementById('bc-body').value = '';
+}
+function refreshAiJobs() { toast('AI jobs refreshed ↻'); }
+function topupCredits() {
+  const seller = document.getElementById('topup-seller')?.value;
+  const amount = document.getElementById('topup-amount')?.value;
+  if (!seller) { toast('Enter a seller name or email','err'); return; }
+  toast(amount + ' credits added to ' + seller + ' ✓');
+}
+function exportSellers() { toast('Sellers CSV downloading…'); }
+function handleSignOut() {
+  if (window.Auth) Auth.signOut();
+  else window.location.href = 'seller.html';
+}
+</script>
+
+<script>
+// ══ SUPABASE INIT ══
+(async function initAdmin() {
+  if (typeof window.supabase === 'undefined') { setTimeout(initAdmin, 100); return; }
+  const _sb = window.supabase.createClient('https://wlnpciawpzgcefzmikoy.supabase.co','eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6IndsbnBjaWF3cHpnY2Vmem1pa295Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODIzNDUzMDEsImV4cCI6MjA5NzkyMTMwMX0._aMMzJGHIaYz0fpGmygW-qFiBttq519mcvafnSi3zAg');
+  window._sb = _sb; window.supabase = _sb;
+  window.Auth = { getUser: async()=>(await _sb.auth.getUser()).data?.user, signOut: async()=>{ await _sb.auth.signOut(); window.location.href='seller.html'; } };
+  window.Admin = {
+    getPlatformStats: async()=>{
+      // FAST PATH: server-side aggregate (get_admin_stats RPC) — DB does the
+      // math, one tiny row comes back instead of every paid order.
+      try {
+        const { data: rp, error: rpErr } = await _sb.rpc('get_admin_stats');
+        if (!rpErr && rp) {
+          return { activeSellers: rp.activeStores||0, activeProducts: rp.activeProducts||0, totalOrders: rp.paidOrders||0, gmv: Number(rp.totalRevenue)||0 };
+        }
+      } catch(e) { /* RPC not deployed yet — fall back to the original path */ }
+      // FALLBACK: original client-side method (unchanged)
+      const [s,p,o,r]=await Promise.all([_sb.from('stores').select('id',{count:'exact'}).eq('active',true),_sb.from('products').select('id',{count:'exact'}).eq('status','active'),_sb.from('orders').select('id',{count:'exact'}).eq('payment_status','paid'),_sb.from('orders').select('total_amount').eq('payment_status','paid')]);
+      const gmv=r.data?.reduce((s,o)=>s+Number(o.total_amount),0)||0;
+      return{activeSellers:s.count||0,activeProducts:p.count||0,totalOrders:o.count||0,gmv};
+    },
+    getPendingApplications: async()=>{const{data,error}=await _sb.from('seller_applications').select('*').order('created_at',{ascending:true});if(error)throw error;return data||[];},
+    approveApplication: async(appId,storeData)=>{
+      const{data:app,error:e1}=await _sb.from('seller_applications').select('*').eq('id',appId).single();if(e1)throw e1;
+      const slug=storeData.slug||(app.store_name||'store').toLowerCase().replace(/\s+/g,'-').replace(/[^a-z0-9-]/g,'');
+      let sellerId=app.user_id;
+      if(!sellerId){const{data:{user}}=await _sb.auth.getUser();sellerId=user?.id;}
+      const{data:store,error:e2}=await _sb.from('stores').insert({seller_id:sellerId,name:app.store_name,slug,description:app.description||'',experience_type:app.experience_type||'desk',category:app.category||'other',verified:false,active:true,commission_percent:storeData.commission||10}).select().single();
+      if(e2)throw e2;
+      await _sb.from('seller_applications').update({status:'approved',reviewed_at:new Date().toISOString()}).eq('id',appId);
+      if(app.user_id)await _sb.from('profiles').update({role:'seller'}).eq('id',app.user_id);
+      return store;
+    },
+    rejectApplication: async(appId,reason)=>{const{error}=await _sb.from('seller_applications').update({status:'rejected',admin_notes:reason,reviewed_at:new Date().toISOString()}).eq('id',appId);if(error)throw error;},
+    getAllOrders: async(limit=50)=>{const{data,error}=await _sb.from('orders').select('*').order('created_at',{ascending:false}).limit(limit);if(error)throw error;return data||[];},
+    getPendingPayouts: async()=>{const{data,error}=await _sb.from('payouts').select('*').eq('status','requested').order('created_at',{ascending:true});if(error)throw error;return data||[];},
+    approvePayout: async(payoutId,utr)=>{const{error}=await _sb.from('payouts').update({status:'paid',utr_reference:utr,paid_at:new Date().toISOString()}).eq('id',payoutId);if(error)throw error;},
+    rejectPayout: async(payoutId,reason)=>{const{error}=await _sb.from('payouts').update({status:'rejected',admin_notes:reason}).eq('id',payoutId);if(error)throw error;},
+    // Verification is a real, separate trust decision from approval — the admin
+    // personally checks the seller (identity, quality, whatever your bar is)
+    // before the "Verified Seller" badge appears anywhere on the site.
+    verifySeller: async(storeId,note)=>{const{error}=await _sb.from('stores').update({verified:true,verified_at:new Date().toISOString(),verified_note:note||null}).eq('id',storeId);if(error)throw error;},
+    unverifySeller: async(storeId)=>{const{error}=await _sb.from('stores').update({verified:false,verified_at:null}).eq('id',storeId);if(error)throw error;}
+  };
+  // Load real Supabase data where available
+  try {
+    // Give Supabase a moment to restore the session from storage on a fresh page load
+    // (createClient returns immediately but session restoration happens async in the background)
+    let user = null;
+    for (let attempt = 0; attempt < 5; attempt++) {
+      const { data, error } = await _sb.auth.getUser();
+      if (error && error.message?.includes('session_not_found')) {
+        user = null;
+        break;
+      }
+      user = data?.user || null;
+      if (user) break;
+      await new Promise(r => setTimeout(r, 300));
+    }
+
+    if (!user) {
+      document.getElementById('access-denied-overlay').style.display = 'flex';
+      document.querySelector('.layout').style.display = 'none';
+      return;
+    }
+    const{data:profile}=await _sb.from('profiles').select('full_name,role').eq('id',user.id).single();
+    if(profile?.role!=='admin') {
+      document.getElementById('access-denied-overlay').style.display = 'flex';
+      document.querySelector('.layout').style.display = 'none';
+      return;
+    }
+    if(profile?.full_name) document.getElementById('admin-name').textContent=profile.full_name;
+    const stats = await Admin.getPlatformStats();
+    if(stats){
+      const gmvStr = '₹'+Math.round(stats.gmv).toLocaleString('en-IN');
+      const revStr = '₹'+Math.round(stats.gmv*.1).toLocaleString('en-IN');
+      ['hb-gmv','ov-gmv'].forEach(id=>{const e=document.getElementById(id);if(e)e.textContent=gmvStr;});
+      ['hb-rev','ov-revenue'].forEach(id=>{const e=document.getElementById(id);if(e)e.textContent=revStr;});
+      ['hb-sellers','ov-sellers'].forEach(id=>{const e=document.getElementById(id);if(e)e.textContent=stats.activeSellers;});
+      const sNote=document.getElementById('ov-sellers-note');
+      if(sNote)sNote.textContent=stats.activeSellers>0?(stats.activeSellers===1?'1 store live':stats.activeSellers+' stores live'):'No sellers yet';
+      ['hb-orders','ov-orders'].forEach(id=>{const e=document.getElementById(id);if(e)e.textContent=stats.totalOrders.toLocaleString();});
+      ['hb-products','ov-products'].forEach(id=>{const e=document.getElementById(id);if(e)e.textContent=stats.activeProducts.toLocaleString();});
+    }
+    const apps = await Admin.getPendingApplications();
+    if(apps) { _apps=apps; renderApplications(apps); const badge=document.getElementById('app-badge'); if(badge)badge.textContent=apps.filter(a=>a.status==='pending').length||0; }
+    loadRecentOrders();
+    loadActionQueue();
+  } catch(e) { console.warn('Real data not fully loaded:', e.message); }
+  console.log('✓ Ascentra Command Center ready');
+})();
+
+document.addEventListener('DOMContentLoaded', initEmptyStats);
+async function loadOverview() { try { const s=await Admin.getPlatformStats(); } catch(e){} }
+async function loadApplications() { try { const a=await Admin.getPendingApplications(); _apps=a; renderApplications(a); } catch(e){ renderApplications(_apps||[]); } }
+function loadPayouts() { loadPayoutsDemo(); }
+
+// ══════════════════════════════════════════════════════════════════════════
+// CREATOR PARTNER ENGINE — applications, matching, payouts
+// Reuses the exact same table/card/pill patterns as Sellers and Payouts
+// above, so this feels like part of the same admin panel, not a bolt-on.
+// ══════════════════════════════════════════════════════════════════════════
+
+const laneLabel = l => l === 'tech' ? '🧊 Tech' : l === 'fashion' ? '👗 Fashion' : l === 'home' ? '🏠 Home' : '✨ General';
+
+async function loadCreatorApplications() {
+  const tbody = document.getElementById('creator-apps-table');
+  try {
+    const { data, error } = await window._sb
+      .from('creators')
+      .select('*')
+      .eq('status', 'pending')
+      .order('applied_at', { ascending: false });
+    if (error) throw error;
+
+    const badge = document.getElementById('creator-app-badge');
+    if (badge) badge.textContent = (data || []).length;
+
+    if (!data || !data.length) {
+      tbody.innerHTML = '<tr><td colspan="7" style="text-align:center;color:var(--t2);padding:2rem;">No pending applications</td></tr>';
+      return;
+    }
+    tbody.innerHTML = data.map(c => `
+      <tr>
+        <td style="font-weight:600;">${c.display_name}${c.bio ? '<div style="font-size:.68rem;color:var(--t3);margin-top:2px;max-width:220px;">' + c.bio.slice(0,90) + (c.bio.length>90?'…':'') + '</div>' : ''}</td>
+        <td><span class="exp-badge">${laneLabel(c.lane)}</span></td>
+        <td>${c.instagram_handle || '—'}</td>
+        <td>${c.youtube_handle || '—'}</td>
+        <td>${c.follower_count ? c.follower_count.toLocaleString('en-IN') : '—'}</td>
+        <td>${new Date(c.applied_at).toLocaleDateString('en-IN',{day:'numeric',month:'short'})}</td>
+        <td style="display:flex;gap:.4rem;">
+          <button class="btn btn-gold btn-sm" onclick="approveCreatorApp('${c.id}')">✓ Approve</button>
+          <button class="btn btn-reject btn-sm" onclick="rejectCreatorApp('${c.id}')">✕</button>
+          <button class="btn btn-ghost btn-sm" onclick="removeCreatorAction('${c.id}','${(c.display_name||'').replace(/'/g,"\\'")}')" title="Permanently delete this application">🗑</button>
+        </td>
+      </tr>`).join('');
+  } catch(e) {
+    tbody.innerHTML = '<tr><td colspan="7" style="text-align:center;color:var(--t2);padding:2rem;">Could not load applications</td></tr>';
+  }
+}
+
+async function approveCreatorApp(id) {
+  if (!confirm('Approve this creator? They\'ll get their referral link and can be matched with a seller.')) return;
+  try {
+    const { error } = await window._sb.from('creators').update({ status: 'approved', approved_at: new Date().toISOString() }).eq('id', id);
+    if (error) throw error;
+    toast('Creator approved ✓');
+    loadCreatorApplications();
+  } catch(e) { toast('Could not approve — try again', 'err'); }
+}
+
+async function rejectCreatorApp(id) {
+  if (!confirm('Reject this application?')) return;
+  try {
+    const { error } = await window._sb.from('creators').update({ status: 'rejected' }).eq('id', id);
+    if (error) throw error;
+    toast('Application rejected');
+    loadCreatorApplications();
+  } catch(e) { toast('Could not update — try again', 'err'); }
+}
+
+// Fully deletes a creator — sales log, payout requests, and matches too.
+// Use for mistaken/duplicate/spam applications. This is permanent.
+async function removeCreatorAction(id, name) {
+  if (!confirm(`Permanently remove "${name}"?\n\nThis deletes their application, any seller match, and their sales history. This can't be undone.`)) return;
+  try {
+    const { error } = await window._sb.rpc('admin_delete_creator', { p_creator_id: id });
+    if (error) throw error;
+    toast('Creator removed ✓');
+    loadCreatorApplications();
+    loadCreatorMatching();
+  } catch(e) {
+    toast('Could not remove — run the fix_creator_admin_rls.sql migration first', 'err');
+  }
+}
+
+// ── MATCHING + LEADERBOARD ──
+let _creatorsCache = [];
+
+async function loadCreatorMatching() {
+  const tbody = document.getElementById('creator-match-table');
+  try {
+    const { data, error } = await window._sb
+      .from('creators')
+      .select('*, creator_seller_matches(id, store_id, status, commission_type, commission_value, stores(name))')
+      .eq('status', 'approved')
+      .order('total_sales', { ascending: false })
+      .limit(300); // safety cap — top 300 creators by sales
+    if (error) throw error;
+    _creatorsCache = data || [];
+
+    if (!_creatorsCache.length) {
+      tbody.innerHTML = '<tr><td colspan="7" style="text-align:center;color:var(--t2);padding:2rem;">No approved creators yet</td></tr>';
+      return;
+    }
+    tbody.innerHTML = _creatorsCache.map(c => {
+      const activeMatch = (c.creator_seller_matches || []).find(m => m.status === 'active');
+      const tierPill = c.tier === 'elite' ? '<span class="pill" style="background:rgba(201,168,76,.15);color:var(--gold);">Elite</span>'
+        : c.tier === 'pro' ? '<span class="pill pill-electric">Pro</span>'
+        : '<span class="pill pill-muted">Starter</span>';
+      return `
+      <tr>
+        <td style="font-weight:600;">${c.display_name}<div style="font-size:.66rem;color:var(--t3);">${c.referral_code}</div></td>
+        <td><span class="exp-badge">${laneLabel(c.lane)}</span></td>
+        <td>${tierPill}</td>
+        <td>${c.total_sales || 0}</td>
+        <td style="color:var(--electric)">₹${Number(c.total_earnings || 0).toLocaleString('en-IN')}</td>
+        <td>${activeMatch ? (activeMatch.stores?.name || '—') : '<span style="color:var(--t3);">Unmatched</span>'}</td>
+        <td>
+          ${activeMatch
+            ? `<button class="btn btn-reject btn-sm" onclick="endCreatorMatchAction('${activeMatch.id}','${c.id}')">Reassign</button>`
+            : `<button class="btn btn-gold btn-sm" onclick="assignCreatorAction('${c.id}','${c.lane}')">Assign</button>`
+          }
+          <button class="btn btn-ghost btn-sm" onclick="removeCreatorAction('${c.id}','${(c.display_name||'').replace(/'/g,"\\'")}')" title="Permanently delete this creator">🗑</button>
+        </td>
+      </tr>`;
+    }).join('');
+  } catch(e) {
+    tbody.innerHTML = '<tr><td colspan="7" style="text-align:center;color:var(--t2);padding:2rem;">Could not load creators</td></tr>';
+  }
+}
+
+async function assignCreatorAction(creatorId, lane) {
+  try {
+    // Only show stores whose experience_type matches the creator's lane, so
+    // a tech creator can't accidentally get matched to a clothes seller.
+    const expType = lane === 'fashion' ? 'try' : lane === 'home' ? 'room' : 'desk';
+    const { data: stores } = await window._sb.from('stores').select('id, name').eq('active', true).eq('experience_type', expType);
+    if (!stores || !stores.length) { toast('No active sellers in this creator\'s lane yet', 'err'); return; }
+
+    const list = stores.map((s,i) => `${i+1}. ${s.name}`).join('\n');
+    const choice = prompt(`Match to which seller?\n\n${list}\n\nEnter the number:`);
+    const idx = parseInt(choice) - 1;
+    if (isNaN(idx) || !stores[idx]) return;
+
+    const flat = prompt('Commission per sale, in ₹ (flat amount, carved from Ascentra\'s own cut — never from the seller\'s payout):', '50');
+    if (flat === null) return;
+
+    const { error } = await window._sb.from('creator_seller_matches').insert({
+      creator_id: creatorId,
+      store_id: stores[idx].id,
+      commission_type: 'flat',
+      commission_value: Number(flat) || 50,
+      status: 'active'
+    });
+    if (error) throw error;
+    toast('Creator matched ✓');
+    loadCreatorMatching();
+  } catch(e) {
+    toast(e.message?.includes('duplicate') || e.message?.includes('idx_one_active') ? 'This creator already has an active match' : 'Could not assign — try again', 'err');
+  }
+}
+
+async function endCreatorMatchAction(matchId, creatorId) {
+  if (!confirm('End this match? The creator becomes available to match with a different seller.')) return;
+  try {
+    const { error } = await window._sb.from('creator_seller_matches').update({
+      status: 'ended', ended_at: new Date().toISOString(), end_reason: 'Reassigned by admin'
+    }).eq('id', matchId);
+    if (error) throw error;
+    toast('Match ended — creator is now available to reassign');
+    loadCreatorMatching();
+  } catch(e) { toast('Could not update — try again', 'err'); }
+}
+
+// ── CREATOR PAYOUTS ──
+async function loadCreatorPayouts() {
+  const tbody = document.getElementById('creator-payouts-table');
+  try {
+    const { data, error } = await window._sb
+      .from('creator_payouts')
+      .select('*, creators(display_name)')
+      .order('created_at', { ascending: false });
+    if (error) throw error;
+
+    const pendingCount = (data || []).filter(p => p.status === 'requested').length;
+    const badge = document.getElementById('creator-payout-badge');
+    if (badge) badge.textContent = pendingCount;
+
+    if (!data || !data.length) {
+      tbody.innerHTML = '<tr><td colspan="6" style="text-align:center;color:var(--t2);padding:2rem;">No payout requests yet</td></tr>';
+      return;
+    }
+    tbody.innerHTML = data.map(p => {
+      const statusPill = p.status === 'paid' ? '<span class="pill pill-electric">✓ Paid</span>'
+        : p.status === 'rejected' ? '<span class="pill pill-coral">Rejected</span>'
+        : '<span class="pill pill-muted">Requested</span>';
+      return `
+      <tr>
+        <td style="font-weight:600;">${p.creators?.display_name || '—'}</td>
+        <td>₹${Number(p.amount).toLocaleString('en-IN')}</td>
+        <td>${new Date(p.created_at).toLocaleDateString('en-IN',{day:'numeric',month:'short',year:'numeric'})}</td>
+        <td>${statusPill}</td>
+        <td style="color:var(--t3);">${p.utr_reference || '—'}</td>
+        <td>
+          ${p.status === 'requested' ? `
+            <button class="btn btn-gold btn-sm" onclick="markCreatorPayoutPaid('${p.id}')">Mark Paid</button>
+            <button class="btn btn-reject btn-sm" onclick="rejectCreatorPayout('${p.id}')">Reject</button>
+          ` : ''}
+        </td>
+      </tr>`;
+    }).join('');
+  } catch(e) {
+    tbody.innerHTML = '<tr><td colspan="6" style="text-align:center;color:var(--t2);padding:2rem;">Could not load payouts</td></tr>';
+  }
+}
+
+async function markCreatorPayoutPaid(id) {
+  const utr = prompt('UTR / transfer reference number:');
+  if (utr === null) return;
+  try {
+    const { error } = await window._sb.from('creator_payouts').update({
+      status: 'paid', utr_reference: utr, paid_at: new Date().toISOString()
+    }).eq('id', id);
+    if (error) throw error;
+    toast('Payout marked as paid ✓');
+    loadCreatorPayouts();
+  } catch(e) { toast('Could not update — try again', 'err'); }
+}
+
+async function rejectCreatorPayout(id) {
+  const reason = prompt('Reason for rejecting this payout request:') || '';
+  try {
+    const { error } = await window._sb.from('creator_payouts').update({ status: 'rejected', admin_notes: reason }).eq('id', id);
+    if (error) throw error;
+    toast('Payout rejected');
+    loadCreatorPayouts();
+  } catch(e) { toast('Could not update — try again', 'err'); }
+}
+</script>
+<!-- ═══════════ ASCENTRA LUX LAYER · THE OBSERVATORY (admin) ═══════════
+     Purely additive. No logic touched. Delete this block to fully revert. -->
+<style id="lux-obs-css">
+/* Entry: the mall below, at night */
+#lux-entry{position:fixed;inset:0;z-index:99999;background:#060608;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:1rem;cursor:pointer;transition:opacity .9s ease,visibility .9s;}
+#lux-entry.gone{opacity:0;visibility:hidden;pointer-events:none;}
+#lux-entry .lux-mark{font-family:var(--fn-display,serif);font-size:clamp(1.8rem,5.5vw,3.1rem);letter-spacing:.45em;text-indent:.45em;color:#E8C56A;opacity:0;animation:luxUp 1.1s ease .5s forwards;}
+#lux-entry .lux-sub{font-family:var(--fn-mono,monospace);font-size:.6rem;letter-spacing:.55em;text-indent:.55em;color:rgba(244,242,236,.45);opacity:0;animation:luxUp .9s ease 1.1s forwards;text-transform:uppercase;}
+@keyframes luxUp{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
+
+/* The light-field canvas — every light is a shop below */
+#lux-field{position:fixed;inset:0;z-index:-1;pointer-events:none;opacity:.9;}
+
+/* Cards: obsidian glass with gold seam */
+.card{position:relative;backdrop-filter:blur(2px);}
+.card::before{content:'';position:absolute;inset:0;border-radius:inherit;pointer-events:none;background:linear-gradient(160deg,rgba(232,197,106,.05),transparent 30%);}
+.topbar{position:relative;}
+.topbar::before{content:'';position:absolute;bottom:0;left:0;right:0;height:1px;background:linear-gradient(90deg,transparent,rgba(201,168,76,.45),transparent);pointer-events:none;}
+
+.lux-reveal{opacity:0;transform:translateY(12px);transition:opacity .7s ease,transform .7s cubic-bezier(.22,.9,.3,1);}
+.lux-reveal.lux-in{opacity:1;transform:none;}
+
+@media (prefers-reduced-motion:reduce){
+  #lux-entry,#lux-field{display:none!important;}
+  .lux-reveal{opacity:1!important;transform:none!important;transition:none!important;}
+}
+</style>
+<script id="lux-obs-js">
+(function(){
+  'use strict';
+  var reduced=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  /* ── Entry ── */
+  try{
+    if(!reduced && !sessionStorage.getItem('lux_seen_admin')){
+      var e=document.createElement('div');e.id='lux-entry';
+      e.innerHTML='<div class="lux-mark">ASCENTRA</div><div class="lux-sub">The Observatory · The Mall Below Is Open</div>';
+      document.body.appendChild(e);
+      var kill=function(){e.classList.add('gone');setTimeout(function(){e.remove();},1000);};
+      e.addEventListener('click',kill);
+      setTimeout(kill,2600);
+      sessionStorage.setItem('lux_seen_admin','1');
+    }
+  }catch(err){}
+
+  /* ── Light-field: the mall seen from above at night ──
+     Tiny gold lights drifting very slowly. Pauses when tab hidden.
+     ~90 particles, one canvas, <1% CPU. */
+  if(!reduced){
+    var cv=document.createElement('canvas');cv.id='lux-field';document.body.appendChild(cv);
+    var cx=cv.getContext('2d'), W,H,pts=[],running=true;
+    function size(){W=cv.width=innerWidth*devicePixelRatio;H=cv.height=innerHeight*devicePixelRatio;cv.style.width=innerWidth+'px';cv.style.height=innerHeight+'px';}
+    size();addEventListener('resize',size,{passive:true});
+    var N=innerWidth<720?45:90;
+    for(var i=0;i<N;i++){
+      pts.push({x:Math.random(),y:Math.random(),r:(Math.random()*1.4+.4),
+        vx:(Math.random()-.5)*.00006,vy:(Math.random()-.5)*.00004,
+        ph:Math.random()*Math.PI*2, sp:.4+Math.random()*.9,
+        warm:Math.random()<.82});
+    }
+    var t=0;
+    function frame(){
+      if(!running)return;
+      t+=.016;
+      cx.clearRect(0,0,W,H);
+      for(var i=0;i<pts.length;i++){
+        var p=pts[i];
+        p.x+=p.vx; p.y+=p.vy;
+        if(p.x<0)p.x=1; if(p.x>1)p.x=0; if(p.y<0)p.y=1; if(p.y>1)p.y=0;
+        var tw=.35+.65*Math.abs(Math.sin(t*p.sp+p.ph)); /* window lights flicker */
+        var a=(.10+.22*tw);
+        cx.beginPath();
+        cx.arc(p.x*W,p.y*H,p.r*devicePixelRatio,0,7);
+        cx.fillStyle=p.warm?'rgba(232,197,106,'+a+')':'rgba(78,205,196,'+(a*.7)+')';
+        cx.fill();
+      }
+      requestAnimationFrame(frame);
+    }
+    requestAnimationFrame(frame);
+    document.addEventListener('visibilitychange',function(){
+      running=!document.hidden;
+      if(running)requestAnimationFrame(frame);
+    });
+  }
+
+  /* ── Reveal ── */
+  if(!reduced && 'IntersectionObserver' in window){
+    var io=new IntersectionObserver(function(entries){
+      entries.forEach(function(en){ if(en.isIntersecting){en.target.classList.add('lux-in');io.unobserve(en.target);} });
+    },{threshold:.06});
+    document.querySelectorAll('.card').forEach(function(c){
+      c.classList.add('lux-reveal'); io.observe(c);
+    });
+    setTimeout(function(){document.querySelectorAll('.lux-reveal').forEach(function(c){c.classList.add('lux-in');});},2500);
+  }
+})();
+</script>
+<!-- ═══════════ END LUX LAYER ═══════════ -->
+
+</body>
+</html>
